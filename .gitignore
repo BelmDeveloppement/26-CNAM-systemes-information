@@ -1,0 +1,8 @@
+# Banque en clair : jamais publiée (règle 38). Seules bank.json (sans clé) et bank_enc.json (clé chiffrée) sont livrées.
+data/bank/
+data/bank_fixes.py
+data/bank_edits.py
+data/bank_sources.json
+data/questions.json
+*.secret
+*.txt

@@ -1,6 +1,6 @@
 # © 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.
 # Publication GitHub Pages du jeu 26 (règle 41) : le moteur est pris par sous-module et assemblé au déploiement.
-# Seule la banque de TEST (banque-test/, factice) est publiée. La vraie banque (data/) n'est jamais envoyée.
+# Publiées : banque joueur (sans clé) et banque chiffrée (règle 33, complément). Les fichiers de data/ restent locaux.
 name: Pages jeu 26
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
           mkdir -p _site/engine
           cp tdc.html joueur.html _site/
           cp -r engine/transport engine/moteur _site/engine/
-          cp banque-test/banque-joueur.json banque-test/bank_enc.json _site/
+          cp publication/banque-joueur.json publication/bank_enc.json _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

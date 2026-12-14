@@ -7,15 +7,19 @@
 <body>
 <!-- © 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés. -->
 <h1>Jeu 26 · Connexion</h1>
+<p>Code de séance : <strong id="code"></strong></p>
 <p>Ouvrez le lien PC ci-dessous (à utiliser en premier). Le QR code est un secours téléphone.</p>
 <label>Pseudo <input id="pseudo" type="text" maxlength="16"></label>
 <label>Avatar <select id="avatar"></select></label>
 <button id="entrer" type="button">Entrer</button>
 <p id="erreur" role="alert"></p>
 
+<script>var AC = window.AC || {};</script>
 <script src="engine/moteur/classement.js"></script>
 <script src="engine/moteur/libelles.js"></script>
 <script>
+  const h = (location.hash.replace(/^#/, '').match(/(?:^|&)s=([^&]*)/) || [])[1] || '';
+  document.getElementById('code').textContent = AC.LIBELLES.codeSeanceValide(h) ? h : 'absent de l’adresse';
   const sel = document.getElementById('avatar');
   // Avatars libres seulement ; la liste des avatars déjà pris arrive du relais.
   for (const a of AC.CLASSEMENT.avatarsLibres([])) {

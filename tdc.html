@@ -7,6 +7,7 @@
 <body>
 <!-- © 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés. -->
 <h1>TDC · Jeu 26 · Systèmes d'information</h1>
+<p>Code de séance : <strong id="code">…</strong></p>
 <p id="voyant">■ COUPÉE</p>
 <p id="relais">relais non connecté</p>
 <p id="synchro">aucune page reçue · aucun signal PowerPoint reçu</p>
@@ -15,31 +16,51 @@
 <button id="planb-ok" type="button">Caler la projection</button>
 <button id="nouvelle" type="button" disabled>Nouvelle partie (à câbler)</button>
 
+<script>var AC = window.AC || {};</script>
+<script src="engine/transport/relais.js"></script>
 <script src="engine/moteur/voyant.js"></script>
 <script src="engine/moteur/libelles.js"></script>
 <script>
-  // Test de cohérence : le moteur doit être chargé par sous-module (règle 41).
-  if (!window.AC || !AC.VOYANT || !AC.LIBELLES) {
-    document.body.insertAdjacentHTML('afterbegin', '<p>⚠ Moteur introuvable : vérifier le sous-module engine/.</p>');
-  }
-  // Liaison reçue du transport (à brancher sur transport/relais.js).
-  let liaison = '';
-  function rafraichir() {
-    const etat = AC.VOYANT.etatVoyant(liaison);
-    document.getElementById('voyant').textContent = AC.VOYANT.libelleVoyant(etat);
-    document.getElementById('relais').textContent = AC.LIBELLES.indicateurRelais(liaison);
-  }
-  document.getElementById('resync').addEventListener('click', () => {
-    // Le choix réabonnement / réouverture vient du moteur.
-    const action = AC.VOYANT.actionResync(liaison === 'WebSocket');
-    document.getElementById('synchro').textContent = 'Resynchronisation : ' + action;
-  });
-  document.getElementById('planb-ok').addEventListener('click', () => {
-    const n = document.getElementById('planb').value;
-    document.getElementById('synchro').textContent = n ? 'page ' + n + ' (saisie manuelle)' : 'aucune page reçue';
-  });
-  window.__setLiaison = (l) => { liaison = l; rafraichir(); };
-  rafraichir();
+  (function () {
+    if (!window.AC || !AC.Relay || !AC.VOYANT || !AC.LIBELLES) {
+      document.body.insertAdjacentHTML('afterbegin', '<p role="alert">⚠ Moteur introuvable : vérifier le sous-module engine/.</p>');
+      return;
+    }
+    // Code de séance : fourni dans l'adresse (#s=…) ou créé ici ; au moins 6 caractères (règle 40).
+    let sid = AC.hash().s;
+    if (!AC.LIBELLES.codeSeanceValide(sid)) sid = AC.rid(8);
+    document.getElementById('code').textContent = sid;
+
+    let liaison = '', dernierSignal = 0, page = 0;
+    const el = id => document.getElementById(id);
+    function rafraichir() {
+      el('voyant').textContent = AC.VOYANT.libelleVoyant(AC.VOYANT.etatVoyant(liaison));
+      el('relais').textContent = AC.LIBELLES.indicateurRelais(liaison);
+      el('synchro').textContent = AC.VOYANT.texteSynchro(page, '?', dernierSignal, Date.now());
+    }
+    // Sujet des diapos (k 'S' = diapo n, k 'T' = test du complément PowerPoint), comme jeu 25.
+    function surSignal(o) {
+      if (!o || (o.k !== 'S' && o.k !== 'T')) return;
+      dernierSignal = Date.now();
+      if (o.k === 'S') page = +o.n || 0;
+      rafraichir();
+    }
+    const relay = new AC.Relay(null, sid);
+    relay.sub(relay.tS, 'all', surSignal, st => {
+      liaison = st === 'ok' ? (relay.wsUp() ? 'WebSocket' : 'ntfy') : 'reconnexion';
+      rafraichir();
+    });
+    el('resync').addEventListener('click', () => {
+      const action = relay.resync();
+      el('synchro').textContent = 'Resynchronisation : ' + action + ' · ' + AC.VOYANT.texteSynchro(page, '?', dernierSignal, Date.now());
+    });
+    el('planb-ok').addEventListener('click', () => {
+      const n = +el('planb').value;
+      if (n > 0) { page = n; dernierSignal = Date.now(); rafraichir(); }
+    });
+    setInterval(rafraichir, 1000);
+    rafraichir();
+  })();
 </script>
 </body>
 </html>

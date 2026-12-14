@@ -16,40 +16,68 @@
 <button id="planb-ok" type="button">Caler la projection</button>
 <button id="nouvelle" type="button" disabled>Nouvelle partie (à câbler)</button>
 
+<h2>Classement</h2>
+<table id="classement">
+  <thead><tr><th>Rang</th><th>Pseudo</th><th>Avatar</th><th>Points</th><th>Progression</th></tr></thead>
+  <tbody></tbody>
+</table>
+<p id="vide">Aucun joueur inscrit.</p>
+
 <script>var AC = window.AC || {};</script>
 <script src="engine/transport/relais.js"></script>
 <script src="engine/moteur/voyant.js"></script>
 <script src="engine/moteur/libelles.js"></script>
+<script src="engine/moteur/classement.js"></script>
 <script>
   (function () {
-    if (!window.AC || !AC.Relay || !AC.VOYANT || !AC.LIBELLES) {
+    if (!window.AC || !AC.Relay || !AC.VOYANT || !AC.LIBELLES || !AC.CLASSEMENT) {
       document.body.insertAdjacentHTML('afterbegin', '<p role="alert">⚠ Moteur introuvable : vérifier le sous-module engine/.</p>');
       return;
     }
-    // Code de séance : fourni dans l'adresse (#s=…) ou créé ici ; au moins 6 caractères (règle 40).
     let sid = AC.hash().s;
     if (!AC.LIBELLES.codeSeanceValide(sid)) sid = AC.rid(8);
-    document.getElementById('code').textContent = sid;
+    const el = id => document.getElementById(id);
+    el('code').textContent = sid;
 
     let liaison = '', dernierSignal = 0, page = 0;
-    const el = id => document.getElementById(id);
+    const joueurs = [];
     function rafraichir() {
       el('voyant').textContent = AC.VOYANT.libelleVoyant(AC.VOYANT.etatVoyant(liaison));
       el('relais').textContent = AC.LIBELLES.indicateurRelais(liaison);
       el('synchro').textContent = AC.VOYANT.texteSynchro(page, '?', dernierSignal, Date.now());
     }
-    // Sujet des diapos (k 'S' = diapo n, k 'T' = test du complément PowerPoint), comme jeu 25.
+    function afficherClassement() {
+      const tb = el('classement').querySelector('tbody');
+      tb.innerHTML = '';
+      const liste = AC.CLASSEMENT.classement(joueurs);
+      for (const j of liste) {
+        const tr = document.createElement('tr');
+        [j.rang, j.n, j.av, j.pts, j.barre + ' ' + j.pct + ' %'].forEach(v => {
+          const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      }
+      el('vide').style.display = liste.length ? 'none' : '';
+    }
+    // Sujet des diapos (k 'S' = diapo n, k 'T' = test du complément PowerPoint).
     function surSignal(o) {
       if (!o || (o.k !== 'S' && o.k !== 'T')) return;
       dernierSignal = Date.now();
       if (o.k === 'S') page = +o.n || 0;
       rafraichir();
     }
+    // Sujet des joueurs (k 'J' = inscription : identifiant, pseudo, avatar).
+    function surJoueur(o) {
+      if (!o || o.k !== 'J' || !o.pid || !o.n) return;
+      joueurs.push({ pid: String(o.pid), n: String(o.n).slice(0, 16), av: String(o.av || '').slice(0, 16), pts: 0 });
+      afficherClassement();
+    }
     const relay = new AC.Relay(null, sid);
     relay.sub(relay.tS, 'all', surSignal, st => {
       liaison = st === 'ok' ? (relay.wsUp() ? 'WebSocket' : 'ntfy') : 'reconnexion';
       rafraichir();
     });
+    relay.sub(relay.tP, 'all', surJoueur, () => {});
     el('resync').addEventListener('click', () => {
       const action = relay.resync();
       el('synchro').textContent = 'Resynchronisation : ' + action + ' · ' + AC.VOYANT.texteSynchro(page, '?', dernierSignal, Date.now());
@@ -60,6 +88,7 @@
     });
     setInterval(rafraichir, 1000);
     rafraichir();
+    afficherClassement();
   })();
 </script>
 </body>

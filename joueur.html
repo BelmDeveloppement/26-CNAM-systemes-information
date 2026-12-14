@@ -8,27 +8,43 @@
 <!-- © 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés. -->
 <h1>Jeu 26 · Connexion</h1>
 <p>Code de séance : <strong id="code"></strong></p>
-<p>Ouvrez le lien PC ci-dessous (à utiliser en premier). Le QR code est un secours téléphone.</p>
+<p>Ouvrez cette page sur votre PC (à utiliser en premier). Le QR code est un secours téléphone.</p>
 <label>Pseudo <input id="pseudo" type="text" maxlength="16"></label>
 <label>Avatar <select id="avatar"></select></label>
 <button id="entrer" type="button">Entrer</button>
 <p id="erreur" role="alert"></p>
+<p id="etat"></p>
 
 <script>var AC = window.AC || {};</script>
+<script src="engine/transport/relais.js"></script>
 <script src="engine/moteur/classement.js"></script>
 <script src="engine/moteur/libelles.js"></script>
 <script>
-  const h = (location.hash.replace(/^#/, '').match(/(?:^|&)s=([^&]*)/) || [])[1] || '';
-  document.getElementById('code').textContent = AC.LIBELLES.codeSeanceValide(h) ? h : 'absent de l’adresse';
-  const sel = document.getElementById('avatar');
-  // Avatars libres seulement ; la liste des avatars déjà pris arrive du relais.
-  for (const a of AC.CLASSEMENT.avatarsLibres([])) {
-    const o = document.createElement('option'); o.textContent = a; sel.appendChild(o);
-  }
-  document.getElementById('entrer').addEventListener('click', () => {
-    const pseudo = document.getElementById('pseudo').value.trim();
-    document.getElementById('erreur').textContent = pseudo ? '' : 'Saisissez un pseudo.';
-  });
+  (function () {
+    const el = id => document.getElementById(id);
+    const h = (location.hash.replace(/^#/, '').match(/(?:^|&)s=([^&]*)/) || [])[1] || '';
+    const sid = AC.LIBELLES.codeSeanceValide(h) ? h : null;
+    el('code').textContent = sid || 'absent de l’adresse';
+    // Identifiant stable de ce navigateur (règle 8 : un joueur n'est compté qu'une fois).
+    let pid = null;
+    try { pid = localStorage.getItem('jeu26-pid'); if (!pid) { pid = AC.rid(10); localStorage.setItem('jeu26-pid', pid); } }
+    catch (e) { pid = AC.rid(10); }
+    for (const a of AC.CLASSEMENT.avatarsLibres([])) {
+      const o = document.createElement('option'); o.textContent = a; el('avatar').appendChild(o);
+    }
+    const relay = sid ? new AC.Relay(null, sid) : null;
+    // Ouvre la liaison WebSocket (sans suivre les messages) : sans abonnement, le relais n'est pas ouvert.
+    if (relay) relay.sub(relay.tP, 'all', () => {}, () => {});
+    el('entrer').addEventListener('click', async () => {
+      const pseudo = el('pseudo').value.trim();
+      if (!pseudo) { el('erreur').textContent = 'Saisissez un pseudo.'; return; }
+      if (!relay) { el('erreur').textContent = 'Code de séance absent de l’adresse.'; return; }
+      el('erreur').textContent = '';
+      const av = el('avatar').value;
+      const ok = await relay.post(relay.tP, { k: 'J', pid, n: pseudo, av });
+      el('etat').textContent = ok ? 'Inscrit : ' + pseudo + ' (' + av + '). Vous apparaissez dans le classement de la tour.' : 'Envoi impossible pour le moment, réessayez.';
+    });
+  })();
 </script>
 </body>
 </html>

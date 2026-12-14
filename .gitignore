@@ -6,3 +6,7 @@ data/bank_sources.json
 data/questions.json
 *.secret
 *.txt
+# Banque joueur et banque chiffrée fabriquées : contiennent les vraies questions, jamais publiées (règle 33).
+data/banque-joueur.json
+data/bank_enc.json
+__pycache__/

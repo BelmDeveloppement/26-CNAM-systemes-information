@@ -3,84 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JOUEUR · Jeu 26 · Systèmes d'information</title>
+<title>Jeu 26 · Systèmes d'information · Joueur</title>
 <style>
-:root{--bg:#060B16;--bg2:#0A1326;--pn:#0E1A33;--pn2:#13233F;--ln:#1F3556;--tx:#E8F1FF;--mu:#8FA6C8;--cy:#29D3FF;--gr:#56B4E9;--am:#F0E442;--rd:#FF8A3D;--mg:#D946EF;--a:#3B82F6;--b:#F0E442;--c:#E8710A;--d:#D946EF}
+:root{--bg:#060B16;--bg2:#0A1326;--pn:#0E1A33;--pn2:#13233F;--ln:#1F3556;--tx:#E8F1FF;--mu:#8FA6C8;--cy:#29D3FF;--gr:#56B4E9;--am:#F0E442;--rd:#FF8A3D}
 *{box-sizing:border-box}
 html{background:var(--bg)}
-body{margin:0;min-height:100vh;color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45;
- background:radial-gradient(1100px 500px at 85% -10%,#0f2a52 0%,transparent 60%),radial-gradient(900px 500px at -10% 110%,#102a3f 0%,transparent 55%),var(--bg);
- background-attachment:fixed}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
- background-image:linear-gradient(var(--ln) 1px,transparent 1px),linear-gradient(90deg,var(--ln) 1px,transparent 1px);background-size:44px 44px;
- -webkit-mask-image:radial-gradient(ellipse at 50% 0,#000 0,transparent 70%);mask-image:radial-gradient(ellipse at 50% 0,#000 0,transparent 70%)}
-.wrap{position:relative;z-index:1}
+body{margin:0;min-height:100vh;color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45;max-width:1100px;margin:0 auto;padding:70px 10px 20px;background:var(--bg);background-attachment:fixed}
 h1,h2,h3{margin:0 0 .4em;font-family:ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;letter-spacing:.02em}
-.mono{font-family:ui-monospace,"Cascadia Code",Consolas,Menlo,monospace}
-button,select,input,textarea{font:inherit}
-.btn{border:1px solid var(--cy);border-radius:10px;padding:.7em 1.15em;font-weight:700;background:linear-gradient(180deg,#123a63,#0c2a4a);color:var(--tx);cursor:pointer;transition:.15s}
-.btn:hover{box-shadow:0 0 0 3px #29d3ff33}.btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.btn{border:1px solid var(--cy);border-radius:10px;padding:.7em 1.15em;font-weight:700;background:linear-gradient(180deg,#123a63,#0c2a4a);color:var(--tx);cursor:pointer}
+.btn:disabled{opacity:.4;cursor:not-allowed}
 .btn.go{background:linear-gradient(180deg,#3FA2DB,#1F6EA6);border-color:var(--gr);color:#031422}
-.btn.alt{background:var(--pn2);border-color:var(--ln);color:var(--tx)}.btn.red{background:linear-gradient(180deg,#C45A00,#8F3F00);border-color:var(--rd)}
-.btn.sm{padding:.35em .75em;font-size:.85em;border-radius:8px}.btn.xl{font-size:1.25em;padding:.9em 1.4em;width:100%}
-.card{background:linear-gradient(180deg,var(--pn),var(--bg2));border:1px solid var(--ln);border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:0 8px 30px #0006}
+.btn.alt{background:var(--pn2);border-color:var(--ln);color:var(--tx)}
+.btn.red{background:linear-gradient(180deg,#C45A00,#8F3F00);border-color:var(--rd)}
+.btn.sm{padding:.35em .75em;font-size:.85em;border-radius:8px}
+.btn.on{background:linear-gradient(180deg,#3FA2DB,#1F6EA6);color:#031422;border-color:var(--gr)}
+.topbar{position:fixed;top:0;left:0;right:0;z-index:70;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#060B16f5;border-bottom:1px solid var(--ln)}
+.topbar .sep{flex:1}
+.card{background:linear-gradient(180deg,var(--pn),var(--bg2));border:1px solid var(--ln);border-radius:14px;padding:14px 16px;margin-bottom:12px}
 .card h2{color:var(--cy);font-size:1.05em;text-transform:uppercase}
 .muted{color:var(--mu);font-size:.9em}.ok{color:var(--gr);font-weight:700}.ko{color:var(--rd);font-weight:700}
-.tag{display:inline-block;border-radius:99px;padding:.1em .7em;font-size:.78em;font-weight:700;background:var(--pn2);border:1px solid var(--ln);color:var(--mu)}
-.pill{display:inline-block;border-radius:99px;padding:.15em .8em;font-weight:800;font-size:.8em}
-.pill.test{background:var(--am);color:#1b1100}.pill.live{background:var(--rd);color:#1b0a00}
+.pill{display:inline-block;border-radius:99px;padding:.15em .8em;font-weight:800;font-size:.8em;background:var(--am);color:#1b1100}
 table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1px solid var(--ln);text-align:left;vertical-align:top}th{font-size:.75em;color:var(--mu);text-transform:uppercase;letter-spacing:.06em}
-pre.ctx{margin:.5em 0;padding:10px 12px;background:#050A14;border:1px solid var(--ln);border-left:3px solid var(--cy);border-radius:8px;color:#BDEBFF;font:13px/1.5 ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;white-space:pre-wrap;overflow-x:auto}
-.ports{display:inline-flex;gap:3px;vertical-align:middle}.ports i{width:9px;height:9px;border-radius:2px;background:var(--gr);box-shadow:0 0 6px var(--gr);animation:blink 1.6s var(--d) infinite}
-@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
-.opt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin:8px 0;padding:12px 14px;background:linear-gradient(180deg,var(--pn2),var(--pn));color:var(--tx);border:2px solid var(--ln);border-radius:12px;cursor:pointer;font-size:1.02em}
-.opt:hover{border-color:var(--oc)}
-.opt .lt{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:2.4em;height:2.4em;border-radius:7px;background:var(--oc);color:#04101f;font:800 1.1em ui-monospace,Consolas,monospace;box-shadow:inset 0 -3px 0 #0003,0 0 0 3px #0000}
-.opt.sel{border-color:var(--oc);box-shadow:0 0 0 3px color-mix(in srgb,var(--oc) 35%,transparent);background:linear-gradient(180deg,#183052,#10223d)}
-.opt.good{border-color:var(--gr);background:linear-gradient(180deg,#0f2f45,#0a2133)}.opt.bad{border-color:var(--rd);background:linear-gradient(180deg,#45280a,#2b1806)}
-.opt.dim{opacity:.55}.opt:disabled{cursor:default}
-.cable{height:8px;border-radius:99px;background:#0b1730;border:1px solid var(--ln);overflow:hidden}.cable>div{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gr),var(--cy));transition:width .4s linear}
-.cable.low>div{background:linear-gradient(90deg,var(--am),var(--rd))}
-.lb td{padding:5px 8px}.lb tr.me{background:#143a5f66;outline:1px solid var(--cy)}.lb .rk{width:2.2em;font-family:ui-monospace,Consolas,monospace;color:var(--cy)}
-.lb .pts{text-align:right;font-family:ui-monospace,Consolas,monospace;font-weight:700}
-.foot{font-size:.72em;color:#5d759b;text-align:center;padding:12px}
-.gain{color:var(--gr);font-family:ui-monospace,Consolas,monospace;font-weight:800}
-.bar{display:inline-block;height:14px;border-radius:3px;vertical-align:middle}
-.fxbar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;gap:8px;justify-content:center;padding:8px 10px;background:#060B16f2;border-top:1px solid var(--ln)}
-.fxbar .btn{flex:1;max-width:260px;padding:.55em .8em;font-size:.95em}
-.fxbar .btn.on{background:linear-gradient(180deg,#3FA2DB,#1F6EA6);color:#031422;border-color:var(--gr)}
-.sheet{position:fixed;inset:0 0 54px 0;z-index:50;overflow:auto;background:#060B16;padding:14px 16px}
-.sheet h3{color:var(--cy);margin:1em 0 .3em;font-size:1em}.sheet ul{padding-left:1.2em;margin:.3em 0}.sheet li{margin:.25em 0}
-body{max-width:760px;margin:0 auto}
-.voy{display:inline-block;border-radius:10px;padding:.5em 1em;font-weight:800;border:1px solid var(--ln);background:var(--pn2)}
-.voy.ok{border-color:var(--gr);color:var(--gr)}
-.voy.secours{border-color:var(--am);color:var(--am);border-style:dashed}
-.voy.coupee{border-color:var(--rd);color:var(--rd)}
-.barre{font-family:ui-monospace,Consolas,monospace;color:var(--gr);letter-spacing:1px}
-.ligne{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.titre{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-.code{font-family:ui-monospace,Consolas,monospace;font-size:1.25em;color:var(--cy);letter-spacing:.08em}
-
-.champ{padding:.5em;background:#050A14;color:var(--tx);border:1px solid var(--ln);border-radius:8px}
 .voy{display:inline-block;border-radius:10px;padding:.5em 1em;font-weight:800;border:1px solid var(--ln);background:var(--pn2)}
 .voy.ok{border-color:var(--gr);color:var(--gr)}.voy.secours{border-color:var(--am);color:var(--am);border-style:dashed}.voy.coupee{border-color:var(--rd);color:var(--rd)}
 .ligne{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .titre{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .code{font-family:ui-monospace,Consolas,monospace;font-size:1.25em;color:var(--cy);letter-spacing:.08em}
-.barre{font-family:ui-monospace,Consolas,monospace;color:var(--gr);letter-spacing:1px}
+.champ{padding:.5em;background:#050A14;color:var(--tx);border:1px solid var(--ln);border-radius:8px}
+.opt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin:8px 0;padding:12px 14px;background:linear-gradient(180deg,var(--pn2),var(--pn));color:var(--tx);border:2px solid var(--ln);border-radius:12px;cursor:pointer;font-size:1.02em}
+.opt:hover{border-color:var(--oc)}
+.opt .lt{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:2.4em;height:2.4em;border-radius:7px;background:var(--oc);color:#04101f;font:800 1.1em ui-monospace,Consolas,monospace}
+.opt.sel{border-color:var(--oc);box-shadow:0 0 0 3px color-mix(in srgb,var(--oc) 35%,transparent);background:linear-gradient(180deg,#183052,#10223d)}
+.opt:disabled{cursor:default}
+.nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.nav .btn{min-width:3.2em;padding:.35em .4em;font-size:.85em}
+.ok-note{color:var(--gr);font-weight:700}
+.det{border-left:3px solid var(--cy);padding:6px 12px;margin:10px 0;background:#050A1499;border-radius:8px}
+.det li{margin:4px 0}
+.foot{font-size:.72em;color:#5d759b;text-align:center;padding:12px}
 </style>
 </head>
 <body>
 <!-- © 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés. -->
+<div class="topbar"><span class="pill">Jeu 26 · Joueur</span><span class="sep"></span><span class="muted">Code de séance : <span class="code" id="code"></span></span></div>
 <div class="wrap">
-<div class="titre"><h1>Jeu 26 · Connexion</h1><span class="pill test">Systèmes d'information</span></div>
-<div class="card">
-  <h2>Séance</h2>
-  <div class="ligne"><span>Code de séance :</span><span class="code" id="code"></span></div>
-  <p class="muted">Ouvrez cette page sur votre PC (à utiliser en premier). Le QR code est un secours téléphone.</p>
-</div>
+<div class="titre"><h1>Jeu 26 · Connexion</h1><span class="muted">Systèmes d'information</span></div>
 <div class="card" id="inscription">
   <h2>Inscription</h2>
+  <p class="muted">Ouvrez cette page sur votre PC (à utiliser en premier). Le QR code est un secours téléphone.</p>
   <div class="ligne">
     <label>Pseudo <input id="pseudo" type="text" maxlength="16" class="champ"></label>
     <span class="champ">Avatar <span id="avatars" style="display:inline-flex;flex-wrap:wrap;gap:6px;vertical-align:middle"></span></span>
@@ -91,11 +61,12 @@ body{max-width:760px;margin:0 auto}
 </div>
 <div class="card" id="test-carte" hidden>
   <h2>Test final</h2>
-  <p class="muted">Chacun à son rythme, sans minuteur. Vous pouvez revenir sur vos réponses jusqu'à la validation, qui est définitive.</p>
+  <p class="muted">Chacun à son rythme, sans minuteur. Vous pouvez aller d'une question à l'autre dans l'ordre que vous voulez et revenir sur vos réponses jusqu'à la validation, qui est définitive.</p>
   <div class="ligne"><button id="demarrer" class="btn go sm" type="button">Commencer le test</button></div>
 </div>
 <div class="card" id="test" hidden>
   <div class="ligne" style="justify-content:space-between"><b id="progression"></b><span class="muted" id="repondues"></span></div>
+  <div class="nav" id="nav" aria-label="Aller à une question"></div>
   <h2 id="numero" style="margin-top:12px"></h2>
   <p id="enonce"></p>
   <div id="choix"></div>
@@ -109,6 +80,7 @@ body{max-width:760px;margin:0 auto}
   </div>
   <p id="test-etat" class="muted"></p>
 </div>
+<div class="foot">© 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.</div>
 </div>
 <script>var AC = window.AC || {};</script>
 <script src="engine/transport/relais.js"></script>
@@ -121,10 +93,12 @@ body{max-width:760px;margin:0 auto}
   const h = (location.hash.replace(/^#/, '').match(/(?:^|&)s=([^&]*)/) || [])[1] || '';
   const sid = AC.LIBELLES.codeSeanceValide(h) ? h : null;
   el('code').textContent = sid || 'absent de l’adresse';
+  const LCOL = ['#3B82F6', '#F0E442', '#E8710A', '#D946EF'];   // A à D : mêmes couleurs que les jeux 22 et 25
   let pid = null;
   try { pid = localStorage.getItem('jeu26-pid'); if (!pid) { pid = AC.rid(10); localStorage.setItem('jeu26-pid', pid); } }
   catch (e) { pid = AC.rid(10); }
-  // Figurines : une case par avatar libre, l'avatar choisi est marqué ✓ (pas seulement par la couleur).
+
+  // Avatars : une case par avatar libre ; l'avatar choisi porte ✓ (pas seulement une couleur)
   let avChoisi = null;
   function choisirAvatar(a) {
     avChoisi = a;
@@ -144,9 +118,12 @@ body{max-width:760px;margin:0 auto}
   }
   if (libres.length) choisirAvatar(libres[0]);
   const relay = sid ? new AC.Relay(null, sid) : null;
-  if (relay) relay.sub(relay.tP, 'all', () => {}, () => {});   // ouvre la liaison WebSocket
+  if (relay) {
+    relay.sub(relay.tP, 'all', () => {}, () => {});   // ouvre la liaison
+    relay.sub(relay.tS, 'all', o => { if (o && o.k === 'R') reinitialiser(); }, () => {});   // remise à zéro de la tour
+  }
 
-  // ---- Inscription
+  // Inscription
   el('entrer').addEventListener('click', async () => {
     const pseudo = el('pseudo').value.trim();
     if (!pseudo) { el('erreur').textContent = 'Saisissez un pseudo.'; return; }
@@ -158,13 +135,12 @@ body{max-width:760px;margin:0 auto}
     if (ok) el('test-carte').hidden = false;
   });
 
-  // ---- Test final : questions tirées pour la séance, ordre des réponses propre à ce joueur
+  // Test final : questions tirées pour la séance, ordre des réponses propre à ce joueur
   let questions = [], reps = {}, idx = 0, valide = false;
   el('demarrer').addEventListener('click', async () => {
     if (!sid) return;
     if (!questions.length) {
-      const r = await fetch('banque-joueur.json');
-      const b = await r.json();
+      const b = await (await fetch('banque-joueur.json')).json();
       const banque = b.q.map(x => ({ num: x[0], theme: x[1], niveau: x[2], enonce: x[3], propositions: x[4] }));
       const tirage = AC.TEST.tirer(banque, sid);
       questions = AC.TEST.choixEtudiant(tirage, sid + '|' + pid);
@@ -173,27 +149,43 @@ body{max-width:760px;margin:0 auto}
     el('test-carte').hidden = true;
     afficher();
   });
+
   function afficher() {
     const q = questions[idx];
     el('progression').textContent = 'Question ' + (idx + 1) + ' / ' + questions.length;
-    el('repondues').textContent = Object.keys(reps).length + ' répondue(s)';
-    el('numero').textContent = 'Question ' + (idx + 1);
+    el('repondues').textContent = Object.keys(reps).length + ' répondue(s) sur ' + questions.length;
+    el('numero').textContent = 'Question ' + (idx + 1) + ' sur ' + questions.length;
     el('enonce').textContent = q.enonce;
+    // Navigation libre : chaque question est accessible directement, dans l'ordre que l'on veut
+    const nav = el('nav'); nav.innerHTML = '';
+    questions.forEach((x, i) => {
+      const rep = reps[x.num] !== undefined;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn sm ' + (i === idx ? 'go' : 'alt');
+      b.textContent = (rep ? '✓ ' : '○ ') + (i + 1);
+      b.setAttribute('aria-label', 'Question ' + (i + 1) + (rep ? ', répondue' : ', sans réponse') + (i === idx ? ', en cours' : ''));
+      b.addEventListener('click', () => { idx = i; afficher(); });
+      nav.appendChild(b);
+    });
+    // Réponses : cases lettrées colorées, avec ✓ pour la réponse choisie
     const c = el('choix'); c.innerHTML = '';
-    const options = q.perm.map((orig, j) => ({ j, t: q.propositions[orig] })).concat([{ j: 'nsp', t: 'Je ne sais pas' }]);
+    const options = q.perm.map((orig, j) => ({ j, t: q.propositions[orig], col: LCOL[j], lettre: 'ABCD'[j] }))
+      .concat([{ j: 'nsp', t: 'Je ne sais pas', col: '#8FA6C8', lettre: '—' }]);
     options.forEach(o => {
-      const lab = document.createElement('label'); lab.style.display = 'block'; lab.style.margin = '6px 0';
-      const inp = document.createElement('input'); inp.type = 'radio'; inp.name = 'choix'; inp.value = String(o.j);
-      inp.checked = reps[q.num] !== undefined && String(reps[q.num]) === String(o.j);
-      inp.disabled = valide;
-      inp.addEventListener('change', () => { reps[q.num] = o.j === 'nsp' ? 'nsp' : o.j; afficher(); });
-      lab.appendChild(inp);
-      const label = o.j === 'nsp' ? '— ' : 'ABCD'[o.j] + '. ';
-      lab.appendChild(document.createTextNode(' ' + label + o.t));
-      c.appendChild(lab);
+      const sel = reps[q.num] !== undefined && String(reps[q.num]) === String(o.j);
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'opt' + (sel ? ' sel' : '');
+      b.style.setProperty('--oc', o.col);
+      b.disabled = valide;
+      b.setAttribute('aria-pressed', sel ? 'true' : 'false');
+      const lt = document.createElement('span'); lt.className = 'lt'; lt.textContent = o.lettre;
+      const tx = document.createElement('span'); tx.textContent = o.t + (sel ? '  ✓ choisie' : '');
+      b.appendChild(lt); b.appendChild(tx);
+      b.addEventListener('click', () => { reps[q.num] = o.j; afficher(); });
+      c.appendChild(b);
     });
     el('precedent').disabled = idx === 0 || valide;
-    el('suivant').disabled = idx >= questions.length - 1;
+    el('suivant').disabled = idx >= questions.length - 1 || valide;
     el('valider').hidden = valide;
     el('confirmer').hidden = true;
   }
@@ -211,6 +203,18 @@ body{max-width:760px;margin:0 auto}
     el('test-etat').textContent = '✓ Test validé. Il ne peut plus être modifié.';
     afficher();
   });
+
+  // Remise à zéro (« Nouvelle partie ») : retour à l'accueil, réponses locales effacées
+  function reinitialiser() {
+    questions = []; reps = {}; idx = 0; valide = false;
+    try { localStorage.removeItem('jeu26-pid'); } catch (e) {}
+    pid = AC.rid(10);
+    try { localStorage.setItem('jeu26-pid', pid); } catch (e) {}
+    el('test').hidden = true; el('test-carte').hidden = true;
+    el('inscription').hidden = false;
+    el('pseudo').value = ''; el('etat').textContent = 'Nouvelle partie : saisissez à nouveau votre pseudo.'; el('erreur').textContent = '';
+    el('test-etat').textContent = '';
+  }
 })();
 </script>
 </body>

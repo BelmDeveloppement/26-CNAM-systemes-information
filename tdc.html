@@ -5,89 +5,63 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TDC · Jeu 26 · Systèmes d'information</title>
 <style>
-:root{--bg:#060B16;--bg2:#0A1326;--pn:#0E1A33;--pn2:#13233F;--ln:#1F3556;--tx:#E8F1FF;--mu:#8FA6C8;--cy:#29D3FF;--gr:#56B4E9;--am:#F0E442;--rd:#FF8A3D;--mg:#D946EF;--a:#3B82F6;--b:#F0E442;--c:#E8710A;--d:#D946EF}
+:root{--bg:#060B16;--bg2:#0A1326;--pn:#0E1A33;--pn2:#13233F;--ln:#1F3556;--tx:#E8F1FF;--mu:#8FA6C8;--cy:#29D3FF;--gr:#56B4E9;--am:#F0E442;--rd:#FF8A3D}
 *{box-sizing:border-box}
 html{background:var(--bg)}
-body{margin:0;min-height:100vh;color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45;
- background:radial-gradient(1100px 500px at 85% -10%,#0f2a52 0%,transparent 60%),radial-gradient(900px 500px at -10% 110%,#102a3f 0%,transparent 55%),var(--bg);
- background-attachment:fixed}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
- background-image:linear-gradient(var(--ln) 1px,transparent 1px),linear-gradient(90deg,var(--ln) 1px,transparent 1px);background-size:44px 44px;
- -webkit-mask-image:radial-gradient(ellipse at 50% 0,#000 0,transparent 70%);mask-image:radial-gradient(ellipse at 50% 0,#000 0,transparent 70%)}
-.wrap{position:relative;z-index:1}
+body{margin:0;min-height:100vh;color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45;max-width:1100px;margin:0 auto;padding:70px 10px 20px;background:var(--bg);background-attachment:fixed}
 h1,h2,h3{margin:0 0 .4em;font-family:ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;letter-spacing:.02em}
-.mono{font-family:ui-monospace,"Cascadia Code",Consolas,Menlo,monospace}
-button,select,input,textarea{font:inherit}
-.btn{border:1px solid var(--cy);border-radius:10px;padding:.7em 1.15em;font-weight:700;background:linear-gradient(180deg,#123a63,#0c2a4a);color:var(--tx);cursor:pointer;transition:.15s}
-.btn:hover{box-shadow:0 0 0 3px #29d3ff33}.btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.btn{border:1px solid var(--cy);border-radius:10px;padding:.7em 1.15em;font-weight:700;background:linear-gradient(180deg,#123a63,#0c2a4a);color:var(--tx);cursor:pointer}
+.btn:disabled{opacity:.4;cursor:not-allowed}
 .btn.go{background:linear-gradient(180deg,#3FA2DB,#1F6EA6);border-color:var(--gr);color:#031422}
-.btn.alt{background:var(--pn2);border-color:var(--ln);color:var(--tx)}.btn.red{background:linear-gradient(180deg,#C45A00,#8F3F00);border-color:var(--rd)}
-.btn.sm{padding:.35em .75em;font-size:.85em;border-radius:8px}.btn.xl{font-size:1.25em;padding:.9em 1.4em;width:100%}
-.card{background:linear-gradient(180deg,var(--pn),var(--bg2));border:1px solid var(--ln);border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:0 8px 30px #0006}
+.btn.alt{background:var(--pn2);border-color:var(--ln);color:var(--tx)}
+.btn.red{background:linear-gradient(180deg,#C45A00,#8F3F00);border-color:var(--rd)}
+.btn.sm{padding:.35em .75em;font-size:.85em;border-radius:8px}
+.btn.on{background:linear-gradient(180deg,#3FA2DB,#1F6EA6);color:#031422;border-color:var(--gr)}
+.topbar{position:fixed;top:0;left:0;right:0;z-index:70;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#060B16f5;border-bottom:1px solid var(--ln)}
+.topbar .sep{flex:1}
+.card{background:linear-gradient(180deg,var(--pn),var(--bg2));border:1px solid var(--ln);border-radius:14px;padding:14px 16px;margin-bottom:12px}
 .card h2{color:var(--cy);font-size:1.05em;text-transform:uppercase}
 .muted{color:var(--mu);font-size:.9em}.ok{color:var(--gr);font-weight:700}.ko{color:var(--rd);font-weight:700}
-.tag{display:inline-block;border-radius:99px;padding:.1em .7em;font-size:.78em;font-weight:700;background:var(--pn2);border:1px solid var(--ln);color:var(--mu)}
-.pill{display:inline-block;border-radius:99px;padding:.15em .8em;font-weight:800;font-size:.8em}
-.pill.test{background:var(--am);color:#1b1100}.pill.live{background:var(--rd);color:#1b0a00}
+.pill{display:inline-block;border-radius:99px;padding:.15em .8em;font-weight:800;font-size:.8em;background:var(--am);color:#1b1100}
 table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1px solid var(--ln);text-align:left;vertical-align:top}th{font-size:.75em;color:var(--mu);text-transform:uppercase;letter-spacing:.06em}
-pre.ctx{margin:.5em 0;padding:10px 12px;background:#050A14;border:1px solid var(--ln);border-left:3px solid var(--cy);border-radius:8px;color:#BDEBFF;font:13px/1.5 ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;white-space:pre-wrap;overflow-x:auto}
-.ports{display:inline-flex;gap:3px;vertical-align:middle}.ports i{width:9px;height:9px;border-radius:2px;background:var(--gr);box-shadow:0 0 6px var(--gr);animation:blink 1.6s var(--d) infinite}
-@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
-.opt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin:8px 0;padding:12px 14px;background:linear-gradient(180deg,var(--pn2),var(--pn));color:var(--tx);border:2px solid var(--ln);border-radius:12px;cursor:pointer;font-size:1.02em}
-.opt:hover{border-color:var(--oc)}
-.opt .lt{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:2.4em;height:2.4em;border-radius:7px;background:var(--oc);color:#04101f;font:800 1.1em ui-monospace,Consolas,monospace;box-shadow:inset 0 -3px 0 #0003,0 0 0 3px #0000}
-.opt.sel{border-color:var(--oc);box-shadow:0 0 0 3px color-mix(in srgb,var(--oc) 35%,transparent);background:linear-gradient(180deg,#183052,#10223d)}
-.opt.good{border-color:var(--gr);background:linear-gradient(180deg,#0f2f45,#0a2133)}.opt.bad{border-color:var(--rd);background:linear-gradient(180deg,#45280a,#2b1806)}
-.opt.dim{opacity:.55}.opt:disabled{cursor:default}
-.cable{height:8px;border-radius:99px;background:#0b1730;border:1px solid var(--ln);overflow:hidden}.cable>div{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gr),var(--cy));transition:width .4s linear}
-.cable.low>div{background:linear-gradient(90deg,var(--am),var(--rd))}
-.lb td{padding:5px 8px}.lb tr.me{background:#143a5f66;outline:1px solid var(--cy)}.lb .rk{width:2.2em;font-family:ui-monospace,Consolas,monospace;color:var(--cy)}
-.lb .pts{text-align:right;font-family:ui-monospace,Consolas,monospace;font-weight:700}
-.foot{font-size:.72em;color:#5d759b;text-align:center;padding:12px}
-.gain{color:var(--gr);font-family:ui-monospace,Consolas,monospace;font-weight:800}
-.bar{display:inline-block;height:14px;border-radius:3px;vertical-align:middle}
-.fxbar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;gap:8px;justify-content:center;padding:8px 10px;background:#060B16f2;border-top:1px solid var(--ln)}
-.fxbar .btn{flex:1;max-width:260px;padding:.55em .8em;font-size:.95em}
-.fxbar .btn.on{background:linear-gradient(180deg,#3FA2DB,#1F6EA6);color:#031422;border-color:var(--gr)}
-.sheet{position:fixed;inset:0 0 54px 0;z-index:50;overflow:auto;background:#060B16;padding:14px 16px}
-.sheet h3{color:var(--cy);margin:1em 0 .3em;font-size:1em}.sheet ul{padding-left:1.2em;margin:.3em 0}.sheet li{margin:.25em 0}
-body{max-width:1100px;margin:0 auto;padding:10px}
-.voy{display:inline-block;border-radius:10px;padding:.5em 1em;font-weight:800;border:1px solid var(--ln);background:var(--pn2)}
-.voy.ok{border-color:var(--gr);color:var(--gr)}
-.voy.secours{border-color:var(--am);color:var(--am);border-style:dashed}
-.voy.coupee{border-color:var(--rd);color:var(--rd)}
-.barre{font-family:ui-monospace,Consolas,monospace;color:var(--gr);letter-spacing:1px}
-.ligne{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.titre{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-.code{font-family:ui-monospace,Consolas,monospace;font-size:1.25em;color:var(--cy);letter-spacing:.08em}
-
-.champ{padding:.5em;background:#050A14;color:var(--tx);border:1px solid var(--ln);border-radius:8px}
 .voy{display:inline-block;border-radius:10px;padding:.5em 1em;font-weight:800;border:1px solid var(--ln);background:var(--pn2)}
 .voy.ok{border-color:var(--gr);color:var(--gr)}.voy.secours{border-color:var(--am);color:var(--am);border-style:dashed}.voy.coupee{border-color:var(--rd);color:var(--rd)}
 .ligne{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .titre{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .code{font-family:ui-monospace,Consolas,monospace;font-size:1.25em;color:var(--cy);letter-spacing:.08em}
-.barre{font-family:ui-monospace,Consolas,monospace;color:var(--gr);letter-spacing:1px}
+.champ{padding:.5em;background:#050A14;color:var(--tx);border:1px solid var(--ln);border-radius:8px}
+.opt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin:8px 0;padding:12px 14px;background:linear-gradient(180deg,var(--pn2),var(--pn));color:var(--tx);border:2px solid var(--ln);border-radius:12px;cursor:pointer;font-size:1.02em}
+.opt:hover{border-color:var(--oc)}
+.opt .lt{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:2.4em;height:2.4em;border-radius:7px;background:var(--oc);color:#04101f;font:800 1.1em ui-monospace,Consolas,monospace}
+.opt.sel{border-color:var(--oc);box-shadow:0 0 0 3px color-mix(in srgb,var(--oc) 35%,transparent);background:linear-gradient(180deg,#183052,#10223d)}
+.opt:disabled{cursor:default}
+.nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.nav .btn{min-width:3.2em;padding:.35em .4em;font-size:.85em}
+.ok-note{color:var(--gr);font-weight:700}
+.det{border-left:3px solid var(--cy);padding:6px 12px;margin:10px 0;background:#050A1499;border-radius:8px}
+.det li{margin:4px 0}
+.foot{font-size:.72em;color:#5d759b;text-align:center;padding:12px}
 </style>
 </head>
 <body>
 <!-- © 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés. -->
-<div class="wrap">
-<div class="titre"><h1>Tour de contrôle</h1><span class="pill test">Jeu 26 · Systèmes d'information</span></div>
-<div class="card">
-  <h2>Séance</h2>
-  <div class="ligne"><span>Code de séance :</span><span class="code" id="code">…</span></div>
-  <p class="muted">Le code doit être donné aux joueurs ; il fait au moins 6 caractères.</p>
+<div class="topbar" role="toolbar" aria-label="Commandes de la tour">
+  <span class="pill">Jeu 26 · TDC</span>
+  <span class="voy" id="voyant">■ COUPÉE</span>
+  <button id="resync" class="btn go sm" type="button">Resynchroniser</button>
+  <label class="muted">Plan B, diapo <input id="planb" type="number" min="1" class="champ" style="width:70px"></label>
+  <button id="planb-ok" class="btn alt sm" type="button">Caler la projection</button>
+  <span class="sep"></span>
+  <button id="btn-detail" class="btn alt sm" type="button">Correction détaillée</button>
+  <button id="btn-export" class="btn alt sm" type="button">Exporter (CSV)</button>
+  <button id="nouvelle" class="btn red sm" type="button">Nouvelle partie</button>
 </div>
+<div class="wrap">
+<div class="titre"><h1>Tour de contrôle</h1><span class="muted">Code de séance : <span class="code" id="code">…</span></span></div>
 <div class="card">
   <h2>Synchronisation</h2>
-  <div class="ligne"><span class="voy" id="voyant">■ COUPÉE</span><span class="muted" id="relais">relais non connecté</span></div>
-  <p id="synchro" class="muted" style="margin-top:10px">aucune page reçue · aucun signal PowerPoint reçu</p>
-  <div class="ligne">
-    <button id="resync" class="btn go sm" type="button">Resynchroniser</button>
-    <label class="muted">Plan B, numéro de diapo <input id="planb" type="number" min="1" class="champ" style="width:90px"></label>
-    <button id="planb-ok" class="btn alt sm" type="button">Caler la projection</button>
-  </div>
+  <p id="relais" class="muted">relais non connecté</p>
+  <p id="synchro" class="muted">aucune page reçue · aucun signal PowerPoint reçu</p>
 </div>
 <div class="card">
   <h2>Clé du test final</h2>
@@ -106,6 +80,11 @@ body{max-width:1100px;margin:0 auto;padding:10px}
   </table>
   <p id="resultats-vide" class="muted">Aucun test validé.</p>
 </div>
+<div class="card" id="carte-detail" hidden>
+  <h2>Correction détaillée</h2>
+  <div class="ligne"><label>Étudiant <select id="choix-etudiant" class="champ"></select></label></div>
+  <div id="detail"></div>
+</div>
 <div class="card">
   <h2>Classement</h2>
   <table id="classement">
@@ -114,11 +93,8 @@ body{max-width:1100px;margin:0 auto;padding:10px}
   </table>
   <p id="vide" class="muted">Aucun joueur inscrit.</p>
 </div>
-<div class="card">
-  <h2>Nouvelle partie</h2>
-  <p class="muted">Remet à zéro tous les écrans. Disponible à l'étape suivante.</p>
-  <button id="nouvelle" class="btn red sm" type="button" disabled>Nouvelle partie</button>
-</div>
+<p id="nouvelle-etat" class="muted"></p>
+<div class="foot">© 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.</div>
 </div>
 <script>var AC = window.AC || {};</script>
 <script src="engine/transport/relais.js"></script>
@@ -139,9 +115,9 @@ body{max-width:1100px;margin:0 auto;padding:10px}
   el('code').textContent = sid;
 
   let liaison = '', dernierSignal = 0, page = 0;
-  const joueurs = new Map();        // pid -> {pid, n, av}
-  const valides = new Map();        // pid -> réponses validées
-  let cle = null, banque = null, questionsParTirage = null;
+  const joueurs = new Map();   // pid -> {pid, n, av, pts}
+  const valides = new Map();   // pid -> réponses validées
+  let cle = null, banque = null, derniers = [];
 
   function rafraichir() {
     const etat = AC.VOYANT.etatVoyant(liaison);
@@ -157,37 +133,78 @@ body{max-width:1100px;margin:0 auto;padding:10px}
     rafraichir();
   }
 
-  // ---- Corrections : calcul pour chaque étudiant ayant validé
+  // Correction de l'étudiant : ordre propre à chaque étudiant, bonne réponse retrouvée par la clé
+  function tirageDe(pid) {
+    const tirage = AC.TEST.tirer(banque, sid);
+    return AC.TEST.choixEtudiant(tirage, sid + '|' + pid);
+  }
   function corrigerTout() {
     const tbody = el('resultats').querySelector('tbody');
     tbody.innerHTML = '';
-    const lignes = [];
+    derniers = [];
     for (const [pid, rep] of valides) {
       const j = joueurs.get(pid);
       if (!j) continue;
       let r = null;
       if (cle && banque) {
-        const tirage = AC.TEST.tirer(banque, sid);
-        const choix = AC.TEST.choixEtudiant(tirage, sid + '|' + pid);
-        const ordre = choix.map(c => {
-          const lettre = 'ABCD'[cle[String(c.num)][0]];
-          return { num: c.num, bonneIndex: AC.TEST.positionBonne(c, lettre) };
-        });
+        const choix = tirageDe(pid);
+        const ordre = choix.map(c => ({ num: c.num, bonneIndex: AC.TEST.positionBonne(c, 'ABCD'[cle[String(c.num)][0]]) }));
         r = AC.TEST.corriger(ordre, rep);
+        j.pts = r.bonnes;
       }
-      lignes.push({ j, r });
+      derniers.push({ j, r });
     }
-    for (const { j, r } of lignes) {
+    for (const { j, r } of derniers) {
       const tr = document.createElement('tr');
       const cellules = r
         ? [j.n, r.bonnes, r.mauvaises, r.blanches, r.note.toFixed(1), r.reussite ? '✓ réussi' : '✗ non réussi', '✓ terminé']
         : [j.n, '…', '…', '…', '…', 'clé non chargée', '✓ terminé'];
       cellules.forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
       tbody.appendChild(tr);
-      if (r) j.pts = r.bonnes;
     }
-    el('resultats-vide').style.display = lignes.length ? 'none' : '';
+    el('resultats-vide').style.display = derniers.length ? 'none' : '';
+    majChoixEtudiant();
     afficherClassement();
+  }
+  function majChoixEtudiant() {
+    const s = el('choix-etudiant'); const avant = s.value;
+    s.innerHTML = '';
+    for (const [pid, rep] of valides) {
+      const j = joueurs.get(pid); if (!j) continue;
+      const o = document.createElement('option'); o.value = pid; o.textContent = j.n; s.appendChild(o);
+    }
+    if ([...s.options].some(o => o.value === avant)) s.value = avant;
+    if (el('carte-detail').hidden === false) afficherDetail();
+  }
+  function afficherDetail() {
+    const d = el('detail'); d.innerHTML = '';
+    const pid = el('choix-etudiant').value;
+    if (!cle || !banque) { d.textContent = 'Chargez la clé (Déchiffrer) pour afficher la correction.'; return; }
+    if (!pid || !valides.has(pid)) { d.textContent = 'Aucun test validé pour cet étudiant.'; return; }
+    const rep = valides.get(pid);
+    const choix = tirageDe(pid);
+    const lettres = 'ABCD';
+    choix.forEach((c, i) => {
+      const bonne = AC.TEST.positionBonne(c, lettres[cle[String(c.num)][0]]);
+      const r = rep[c.num];
+      const repondu = r !== undefined && r !== 'nsp';
+      const bloc = document.createElement('div'); bloc.className = 'det';
+      const h = document.createElement('h3'); h.textContent = 'Question ' + (i + 1) + ' (n° ' + c.num + ')'; bloc.appendChild(h);
+      const p = document.createElement('p'); p.textContent = c.enonce; bloc.appendChild(p);
+      const ul = document.createElement('ul');
+      c.perm.forEach((orig, j) => {
+        const li = document.createElement('li');
+        const marque = [];
+        if (j === bonne) marque.push('✓ bonne réponse');
+        if (repondu && j === r) marque.push(j === bonne ? '● réponse de l\'étudiant (exacte)' : '✗ réponse de l\'étudiant');
+        li.textContent = lettres[j] + '. ' + c.propositions[orig] + (marque.length ? '  — ' + marque.join(' · ') : '');
+        ul.appendChild(li);
+      });
+      if (!repondu) { const li = document.createElement('li'); li.textContent = '○ Question sans réponse (blanche)'; ul.appendChild(li); }
+      bloc.appendChild(ul);
+      const corr = document.createElement('p'); corr.textContent = 'Correction : ' + cle[String(c.num)][1]; bloc.appendChild(corr);
+      d.appendChild(bloc);
+    });
   }
   function afficherClassement() {
     const tb = el('classement').querySelector('tbody');
@@ -206,20 +223,19 @@ body{max-width:1100px;margin:0 auto;padding:10px}
     if (o.k === 'J' && o.n && !joueurs.has(pid)) {
       joueurs.set(pid, { pid, n: String(o.n).slice(0, 16), av: String(o.av || '').slice(0, 16), pts: 0 });
     } else if (o.k === 'V' && joueurs.has(pid) && o.rep && !valides.has(pid)) {
-      valides.set(pid, o.rep);            // validation définitive : une seule fois par joueur
+      valides.set(pid, o.rep);   // validation définitive : une seule fois par joueur
     } else {
       return;
     }
     corrigerTout();
   }
 
-  // ---- Déchiffrement de la clé (PBKDF2 + AES-GCM, même schéma que la fabrication de la banque)
+  // Déchiffrement de la clé (PBKDF2 + AES-GCM)
   async function charger() {
     const enc = await (await fetch('bank_enc.json')).json();
     banque = (await (await fetch('banque-joueur.json')).json()).q.map(x => ({ num: x[0], theme: x[1], niveau: x[2], enonce: x[3], propositions: x[4] }));
     return enc;
   }
-  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   el('dechiffrer').addEventListener('click', async () => {
     const code = el('code-tour').value;
     el('cle-etat').textContent = 'Déchiffrement…';
@@ -235,7 +251,7 @@ body{max-width:1100px;margin:0 auto;padding:10px}
     }
   });
 
-  // ---- Relais
+  // Relais
   const relay = new AC.Relay(null, sid);
   relay.sub(relay.tS, 'all', surSignal, st => { liaison = st === 'ok' ? (relay.wsUp() ? 'WebSocket' : 'ntfy') : 'reconnexion'; rafraichir(); });
   relay.sub(relay.tP, 'all', surJoueur, () => {});
@@ -244,6 +260,38 @@ body{max-width:1100px;margin:0 auto;padding:10px}
     el('synchro').textContent = 'Resynchronisation : ' + action + ' · ' + AC.VOYANT.texteSynchro(page, '?', dernierSignal, Date.now());
   });
   el('planb-ok').addEventListener('click', () => { const n = +el('planb').value; if (n > 0) { page = n; dernierSignal = Date.now(); rafraichir(); } });
+
+  // Correction détaillée
+  el('btn-detail').addEventListener('click', () => {
+    el('carte-detail').hidden = !el('carte-detail').hidden;
+    if (!el('carte-detail').hidden) { majChoixEtudiant(); afficherDetail(); el('carte-detail').scrollIntoView?.(); }
+  });
+  el('choix-etudiant').addEventListener('change', afficherDetail);
+
+  // Export CSV lisible (synthèse des résultats)
+  el('btn-export').addEventListener('click', () => {
+    const lignes = ['Pseudo;Bonnes;Mauvaises;Blanches;Note /20;Réussite;Statut'];
+    for (const { j, r } of derniers) {
+      lignes.push(r ? [j.n, r.bonnes, r.mauvaises, r.blanches, r.note.toFixed(1).replace('.', ','), r.reussite ? '✓ réussi' : '✗ non réussi', '✓ terminé'].join(';') : [j.n, '', '', '', '', 'clé non chargée', '✓ terminé'].join(';'));
+    }
+    lignes.push('', '© 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + lignes.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = '26_resultats_' + sid + '_' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+    el('nouvelle-etat').textContent = 'Synthèse exportée.';
+  });
+
+  // Nouvelle partie : remise à zéro de tous les écrans
+  el('nouvelle').addEventListener('click', async () => {
+    const ok = window.confirm('Nouvelle partie : les joueurs connectés seront renvoyés à l\'accueil et leurs réponses locales effacées.\n\nAvez-vous exporté la synthèse ? Cliquez sur OK pour remettre à zéro, Annuler pour revenir.');
+    if (!ok) return;
+    const sent = await relay.post(relay.tS, { k: 'R', ts: Date.now() });
+    joueurs.clear(); valides.clear(); derniers = [];
+    corrigerTout();
+    el('nouvelle-etat').textContent = sent ? 'Nouvelle partie lancée : les écrans joueurs sont remis à zéro.' : 'Remise à zéro faite ici ; envoi aux joueurs impossible pour le moment (relais).';
+  });
+
   setInterval(rafraichir, 1000);
   rafraichir();
   afficherClassement();

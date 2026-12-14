@@ -63,6 +63,21 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   <p id="relais" class="muted">relais non connecté</p>
   <p id="synchro" class="muted">aucune page reçue · aucun signal PowerPoint reçu</p>
 </div>
+<div class="card" id="live">
+  <h2>Question projetée</h2>
+  <p id="live-etat" class="muted">Aucune question projetée.</p>
+  <div id="live-contenu" hidden>
+    <h3 id="live-num"></h3>
+    <p id="live-enonce"></p>
+    <div id="live-choix"></div>
+    <p id="live-bonne" class="ok" role="status"></p>
+    <div class="ligne"><button id="live-expl" class="btn alt sm" type="button" disabled>Explications détaillées</button></div>
+    <div id="live-expl-texte" class="det" hidden></div>
+    <h3>Réponses des joueurs</h3>
+    <p id="live-repartition" class="muted"></p>
+    <p id="live-attente" class="muted"></p>
+  </div>
+</div>
 <div class="card">
   <h2>Clé du test final</h2>
   <p class="muted">Saisissez le code de la tour pour déchiffrer les réponses. Le code n'est jamais envoyé aux joueurs.</p>
@@ -117,6 +132,40 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   let liaison = '', dernierSignal = 0, page = 0;
   let testEtat = '', coursQ = null;
   const coursRep = new Map();   // réponses de cours : pid -> { numéro de question: réponse }
+  let coursCle = null, coursDonnees = null;   // corrigés déchiffrés (enseignant) et énoncés publics
+  async function afficherQuestionProjetee() {
+    if (!coursDonnees) { try { coursDonnees = await (await fetch('cours-questions.json')).json(); } catch (e) { coursDonnees = []; } }
+    const ouvert = coursQ != null;
+    el('live-etat').hidden = ouvert;
+    el('live-etat').textContent = 'Aucune question projetée.';
+    el('live-contenu').hidden = !ouvert;
+    if (!ouvert) return;
+    const q = coursDonnees.find(x => x.q === coursQ);
+    el('live-num').textContent = 'Question ' + coursQ + (q ? '' : ' (énoncé absent)');
+    el('live-enonce').textContent = q ? q.enonce : '';
+    const bonne = coursCle && coursCle[String(coursQ)] ? coursCle[String(coursQ)].b : null;
+    const c = el('live-choix'); c.innerHTML = '';
+    const compte = [0, 0, 0, 0];
+    for (const m of coursRep.values()) if (m[String(coursQ)] !== undefined) compte[+m[String(coursQ)]] = (compte[+m[String(coursQ)]] || 0) + 1;
+    (q ? q.options : []).forEach((t, j) => {
+      const L = 'ABCD'[j];
+      const d = document.createElement('p'); d.className = 'det';
+      d.textContent = (bonne === L ? '✓ ' : '') + L + '. ' + t + '  ·  ' + compte[j] + ' réponse(s)';
+      c.appendChild(d);
+    });
+    el('live-bonne').textContent = bonne ? 'Bonne réponse : ' + bonne + ' (corrigé de la clé)' : 'Bonne réponse : clé non chargée (saisissez le code de la tour).';
+    el('live-expl-texte').hidden = true;
+    const nRep = compte.reduce((a, b) => a + b, 0);
+    el('live-repartition').textContent = nRep + ' réponse(s) reçue(s) sur cette question.';
+    const attente = [...joueurs.values()].filter(j => !(coursRep.get(j.pid) || {})[String(coursQ)]).map(j => j.n);
+    el('live-attente').textContent = attente.length ? 'Pas encore répondu : ' + attente.join(', ') + '.' : (joueurs.size ? 'Tous les joueurs inscrits ont répondu.' : 'Aucun joueur inscrit.');
+  }
+  el('live-expl').addEventListener('click', () => {
+    const box = el('live-expl-texte');
+    const b = coursCle && coursQ != null ? coursCle[String(coursQ)] : null;
+    box.textContent = b ? b.e : 'Explication indisponible.';
+    box.hidden = !box.hidden;
+  });
   function nbCours() { let n = 0; for (const m of coursRep.values()) n += Object.keys(m).length; return n; }
   const joueurs = new Map();   // pid -> {pid, n, av, pts}
   const valides = new Map();   // pid -> réponses validées
@@ -127,6 +176,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     el('voyant').textContent = AC.VOYANT.libelleVoyant(etat);
     el('voyant').className = 'voy ' + (etat === 'ok' ? 'ok' : etat === 'secours' ? 'secours' : 'coupee');
     el('relais').textContent = AC.LIBELLES.indicateurRelais(liaison);
+    afficherQuestionProjetee();
     el('synchro').textContent = AC.VOYANT.texteSynchro(page, '?', dernierSignal, Date.now())
       + ' · test : ' + (testEtat || 'pas encore ouvert')
       + (coursQ ? ' · question de cours ' + coursQ + ' projetée' : '')
@@ -261,11 +311,15 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     try {
       const enc = await charger();
       cle = await AC.CHIFFREMENT.dechiffrer(code, enc);
-      el('cle-etat').textContent = '✓ Clé chargée.';
+      try { coursCle = await AC.CHIFFREMENT.dechiffrer(code, await (await fetch('cours_enc.json')).json()); } catch (e2) { coursCle = null; }
+      el('cle-etat').textContent = '✓ Clé chargée' + (coursCle ? ' (corrigés de cours inclus).' : ' (corrigés de cours absents).');
+      el('live-expl').disabled = !coursCle;
+      afficherQuestionProjetee();
       el('code-tour').value = '';
       corrigerTout();
     } catch (e) {
-      cle = null;
+      cle = null; coursCle = null;
+      el('live-expl').disabled = true;
       el('cle-etat').textContent = '✗ Code incorrect ou fichier introuvable.';
     }
   });

@@ -11,3 +11,4 @@ dist/
 data/banque-joueur.json
 data/bank_enc.json
 __pycache__/
+data/cours-corriges.json

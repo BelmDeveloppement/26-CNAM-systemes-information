@@ -40,7 +40,10 @@
     el('code').textContent = sid;
 
     let liaison = '', dernierSignal = 0, page = 0;
-    const joueurs = [];
+    // Clé des réponses : uniquement sur la tour, jamais envoyée aux joueurs (règle clé).
+    const CLES = { T1: 'A' };
+    const joueurs = new Map();
+    const dejaRepondu = new Set();
     function rafraichir() {
       el('voyant').textContent = AC.VOYANT.libelleVoyant(AC.VOYANT.etatVoyant(liaison));
       el('relais').textContent = AC.LIBELLES.indicateurRelais(liaison);
@@ -49,7 +52,7 @@
     function afficherClassement() {
       const tb = el('classement').querySelector('tbody');
       tb.innerHTML = '';
-      const liste = AC.CLASSEMENT.classement(joueurs);
+      const liste = AC.CLASSEMENT.classement([...joueurs.values()]);
       for (const j of liste) {
         const tr = document.createElement('tr');
         [j.rang, j.n, j.av, j.pts, j.barre + ' ' + j.pct + ' %'].forEach(v => {
@@ -68,8 +71,18 @@
     }
     // Sujet des joueurs (k 'J' = inscription : identifiant, pseudo, avatar).
     function surJoueur(o) {
-      if (!o || o.k !== 'J' || !o.pid || !o.n) return;
-      joueurs.push({ pid: String(o.pid), n: String(o.n).slice(0, 16), av: String(o.av || '').slice(0, 16), pts: 0 });
+      if (!o || !o.pid) return;
+      const pid = String(o.pid);
+      if (o.k === 'J' && o.n && !joueurs.has(pid)) {
+        joueurs.set(pid, { pid, n: String(o.n).slice(0, 16), av: String(o.av || '').slice(0, 16), pts: 0 });
+      } else if (o.k === 'R' && joueurs.has(pid) && o.q && o.r) {
+        const cle = pid + '/' + String(o.q);
+        if (dejaRepondu.has(cle)) return;            // une seule réponse par question
+        dejaRepondu.add(cle);
+        if (CLES[o.q] === String(o.r)) joueurs.get(pid).pts += 1;
+      } else {
+        return;
+      }
       afficherClassement();
     }
     const relay = new AC.Relay(null, sid);

@@ -14,6 +14,16 @@
 <button id="entrer" type="button">Entrer</button>
 <p id="erreur" role="alert"></p>
 <p id="etat"></p>
+<fieldset id="question" hidden>
+  <legend>Question 1 (test) : Que signifie le sigle RBAC ?</legend>
+  <label><input type="radio" name="rep" value="A"> A. Contrôle d'accès basé sur les rôles</label><br>
+  <label><input type="radio" name="rep" value="B"> B. Réseau à bande passante large</label><br>
+  <label><input type="radio" name="rep" value="C"> C. Protocole de sauvegarde à distance</label><br>
+  <label><input type="radio" name="rep" value="D"> D. Chiffrement de disque par blocs</label><br>
+  <button id="repondre" type="button">Valider ma réponse</button>
+  <p id="reponse-etat"></p>
+</fieldset>
+<p>Source : NIST, modèle RBAC, ANSI/INCITS 359-2004, Role Based Access Control.</p>
 
 <script>var AC = window.AC || {};</script>
 <script>
@@ -274,6 +284,14 @@ AC.Relay.prototype.resync = function () {
       const av = el('avatar').value;
       const ok = await relay.post(relay.tP, { k: 'J', pid, n: pseudo, av });
       el('etat').textContent = ok ? 'Inscrit : ' + pseudo + ' (' + av + '). Vous apparaissez dans le classement de la tour.' : 'Envoi impossible pour le moment, réessayez.';
+      if (ok) el('question').hidden = false;
+    });
+    // Réponse : seule la lettre part au relais ; la bonne réponse reste sur la tour (règle : clé jamais en clair côté joueur).
+    el('repondre').addEventListener('click', async () => {
+      const choix = document.querySelector('input[name="rep"]:checked');
+      if (!choix) { el('reponse-etat').textContent = 'Choisissez une réponse.'; return; }
+      const ok = await relay.post(relay.tP, { k: 'R', pid, q: 'T1', r: choix.value });
+      el('reponse-etat').textContent = ok ? 'Réponse enregistrée (une seule réponse par question).' : 'Envoi impossible pour le moment, réessayez.';
     });
   })();
 </script>

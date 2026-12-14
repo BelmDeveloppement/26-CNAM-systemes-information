@@ -53,6 +53,8 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   <p class="muted">Ouvrez cette page sur votre PC (à utiliser en premier). Le QR code est un secours téléphone.</p>
   <div class="ligne">
     <label>Pseudo <input id="pseudo" type="text" maxlength="16" class="champ"></label>
+    <label>Nom <input id="nom" type="text" maxlength="40" class="champ" autocomplete="family-name"></label>
+    <label>Prénom <input id="prenom" type="text" maxlength="40" class="champ" autocomplete="given-name"></label>
     <span class="champ">Avatar <span id="avatars" style="display:inline-flex;flex-wrap:wrap;gap:6px;vertical-align:middle"></span></span>
     <button id="entrer" class="btn go" type="button">Entrer</button>
   </div>
@@ -135,10 +137,12 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   el('entrer').addEventListener('click', async () => {
     const pseudo = el('pseudo').value.trim();
     if (!pseudo) { el('erreur').textContent = 'Saisissez un pseudo.'; return; }
+    const nom = el('nom').value.trim(), prenom = el('prenom').value.trim();
+    if (!nom || !prenom) { el('erreur').textContent = 'Saisissez votre nom et votre prénom.'; return; }
     if (!relay) { el('erreur').textContent = 'Code de séance absent de l’adresse.'; return; }
     el('erreur').textContent = '';
     const av = avChoisi || '';
-    const ok = await relay.post(relay.tP, { k: 'J', pid, n: pseudo, av });
+    const ok = await relay.post(relay.tP, { k: 'J', pid, n: pseudo, av, nom, prenom });
     el('etat').textContent = ok ? 'Inscrit : ' + pseudo + ' (' + av + ').' : 'Envoi impossible pour le moment, réessayez.';
     if (ok) el('test-carte').hidden = false;
   });
@@ -273,7 +277,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     el('test').hidden = true; el('test-carte').hidden = true;
     masquerCoursQuestion();
     el('inscription').hidden = false;
-    el('pseudo').value = ''; el('etat').textContent = 'Nouvelle partie : saisissez à nouveau votre pseudo.'; el('erreur').textContent = '';
+    el('pseudo').value = ''; el('nom').value = ''; el('prenom').value = ''; el('etat').textContent = 'Nouvelle partie : saisissez à nouveau votre pseudo.'; el('erreur').textContent = '';
     el('test-etat').textContent = '';
   }
 })();

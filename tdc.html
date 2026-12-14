@@ -290,7 +290,9 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
       return;
     }
     if (o.k === 'J' && o.n && !joueurs.has(pid)) {
-      joueurs.set(pid, { pid, n: String(o.n).slice(0, 16), av: String(o.av || '').slice(0, 16), pts: 0 });
+      // identité (règle 33) : gardée dans la TDC seulement, jamais affichée aux joueurs ni projetée
+      joueurs.set(pid, { pid, n: String(o.n).slice(0, 16), av: String(o.av || '').slice(0, 16), pts: 0,
+        nom: String(o.nom || '').trim().slice(0, 40), prenom: String(o.prenom || '').trim().slice(0, 40) });
     } else if (o.k === 'V' && joueurs.has(pid) && o.rep && !valides.has(pid)) {
       valides.set(pid, o.rep);   // validation définitive : une seule fois par joueur
     } else {

@@ -60,6 +60,14 @@ body{max-width:1100px;margin:0 auto;padding:10px}
 .ligne{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .titre{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .code{font-family:ui-monospace,Consolas,monospace;font-size:1.25em;color:var(--cy);letter-spacing:.08em}
+
+.champ{padding:.5em;background:#050A14;color:var(--tx);border:1px solid var(--ln);border-radius:8px}
+.voy{display:inline-block;border-radius:10px;padding:.5em 1em;font-weight:800;border:1px solid var(--ln);background:var(--pn2)}
+.voy.ok{border-color:var(--gr);color:var(--gr)}.voy.secours{border-color:var(--am);color:var(--am);border-style:dashed}.voy.coupee{border-color:var(--rd);color:var(--rd)}
+.ligne{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.titre{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.code{font-family:ui-monospace,Consolas,monospace;font-size:1.25em;color:var(--cy);letter-spacing:.08em}
+.barre{font-family:ui-monospace,Consolas,monospace;color:var(--gr);letter-spacing:1px}
 </style>
 </head>
 <body>
@@ -73,16 +81,30 @@ body{max-width:1100px;margin:0 auto;padding:10px}
 </div>
 <div class="card">
   <h2>Synchronisation</h2>
-  <div class="ligne">
-    <span class="voy" id="voyant">■ COUPÉE</span>
-    <span class="muted" id="relais">relais non connecté</span>
-  </div>
+  <div class="ligne"><span class="voy" id="voyant">■ COUPÉE</span><span class="muted" id="relais">relais non connecté</span></div>
   <p id="synchro" class="muted" style="margin-top:10px">aucune page reçue · aucun signal PowerPoint reçu</p>
   <div class="ligne">
     <button id="resync" class="btn go sm" type="button">Resynchroniser</button>
-    <label class="muted">Plan B, numéro de diapo <input id="planb" type="number" min="1" style="width:90px;padding:.35em;background:#050A14;color:var(--tx);border:1px solid var(--ln);border-radius:8px"></label>
+    <label class="muted">Plan B, numéro de diapo <input id="planb" type="number" min="1" class="champ" style="width:90px"></label>
     <button id="planb-ok" class="btn alt sm" type="button">Caler la projection</button>
   </div>
+</div>
+<div class="card">
+  <h2>Clé du test final</h2>
+  <p class="muted">Saisissez le code de la tour pour déchiffrer les réponses. Le code n'est jamais envoyé aux joueurs.</p>
+  <div class="ligne">
+    <input id="code-tour" type="password" class="champ" placeholder="Code de la tour">
+    <button id="dechiffrer" class="btn go sm" type="button">Déchiffrer</button>
+  </div>
+  <p id="cle-etat" class="muted"></p>
+</div>
+<div class="card">
+  <h2>Résultats du test final</h2>
+  <table id="resultats">
+    <thead><tr><th>Pseudo</th><th>Bonnes</th><th>Mauvaises</th><th>Blanches</th><th>Note /20</th><th>Réussite</th><th>Statut</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p id="resultats-vide" class="muted">Aucun test validé.</p>
 </div>
 <div class="card">
   <h2>Classement</h2>
@@ -103,83 +125,134 @@ body{max-width:1100px;margin:0 auto;padding:10px}
 <script src="engine/moteur/voyant.js"></script>
 <script src="engine/moteur/libelles.js"></script>
 <script src="engine/moteur/classement.js"></script>
+<script src="engine/moteur/test-final.js"></script>
 <script>
-  (function () {
-    if (!window.AC || !AC.Relay || !AC.VOYANT || !AC.LIBELLES || !AC.CLASSEMENT) {
-      document.body.insertAdjacentHTML('afterbegin', '<p role="alert">⚠ Moteur introuvable : vérifier le sous-module engine/.</p>');
+(function () {
+  if (!window.AC || !AC.Relay || !AC.VOYANT || !AC.LIBELLES || !AC.CLASSEMENT || !AC.TEST) {
+    document.body.insertAdjacentHTML('afterbegin', '<p role="alert">⚠ Moteur introuvable : vérifier le sous-module engine/.</p>');
+    return;
+  }
+  let sid = AC.hash().s;
+  if (!AC.LIBELLES.codeSeanceValide(sid)) sid = AC.rid(8);
+  const el = id => document.getElementById(id);
+  el('code').textContent = sid;
+
+  let liaison = '', dernierSignal = 0, page = 0;
+  const joueurs = new Map();        // pid -> {pid, n, av}
+  const valides = new Map();        // pid -> réponses validées
+  let cle = null, banque = null, questionsParTirage = null;
+
+  function rafraichir() {
+    const etat = AC.VOYANT.etatVoyant(liaison);
+    el('voyant').textContent = AC.VOYANT.libelleVoyant(etat);
+    el('voyant').className = 'voy ' + (etat === 'ok' ? 'ok' : etat === 'secours' ? 'secours' : 'coupee');
+    el('relais').textContent = AC.LIBELLES.indicateurRelais(liaison);
+    el('synchro').textContent = AC.VOYANT.texteSynchro(page, '?', dernierSignal, Date.now());
+  }
+  function surSignal(o) {
+    if (!o || (o.k !== 'S' && o.k !== 'T')) return;
+    dernierSignal = Date.now();
+    if (o.k === 'S') page = +o.n || 0;
+    rafraichir();
+  }
+
+  // ---- Corrections : calcul pour chaque étudiant ayant validé
+  function corrigerTout() {
+    const tbody = el('resultats').querySelector('tbody');
+    tbody.innerHTML = '';
+    const lignes = [];
+    for (const [pid, rep] of valides) {
+      const j = joueurs.get(pid);
+      if (!j) continue;
+      let r = null;
+      if (cle && banque) {
+        const tirage = AC.TEST.tirer(banque, sid);
+        const choix = AC.TEST.choixEtudiant(tirage, sid + '|' + pid);
+        const ordre = choix.map(c => {
+          const lettre = 'ABCD'[cle[String(c.num)][0]];
+          return { num: c.num, bonneIndex: AC.TEST.positionBonne(c, lettre) };
+        });
+        r = AC.TEST.corriger(ordre, rep);
+      }
+      lignes.push({ j, r });
+    }
+    for (const { j, r } of lignes) {
+      const tr = document.createElement('tr');
+      const cellules = r
+        ? [j.n, r.bonnes, r.mauvaises, r.blanches, r.note.toFixed(1), r.reussite ? '✓ réussi' : '✗ non réussi', '✓ terminé']
+        : [j.n, '…', '…', '…', '…', 'clé non chargée', '✓ terminé'];
+      cellules.forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+      tbody.appendChild(tr);
+      if (r) j.pts = r.bonnes;
+    }
+    el('resultats-vide').style.display = lignes.length ? 'none' : '';
+    afficherClassement();
+  }
+  function afficherClassement() {
+    const tb = el('classement').querySelector('tbody');
+    tb.innerHTML = '';
+    const liste = AC.CLASSEMENT.classement([...joueurs.values()]);
+    for (const j of liste) {
+      const tr = document.createElement('tr');
+      [j.rang, j.n, j.av, j.pts || 0, j.barre + ' ' + j.pct + ' %'].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+      tb.appendChild(tr);
+    }
+    el('vide').style.display = liste.length ? 'none' : '';
+  }
+  function surJoueur(o) {
+    if (!o || !o.pid) return;
+    const pid = String(o.pid);
+    if (o.k === 'J' && o.n && !joueurs.has(pid)) {
+      joueurs.set(pid, { pid, n: String(o.n).slice(0, 16), av: String(o.av || '').slice(0, 16), pts: 0 });
+    } else if (o.k === 'V' && joueurs.has(pid) && o.rep && !valides.has(pid)) {
+      valides.set(pid, o.rep);            // validation définitive : une seule fois par joueur
+    } else {
       return;
     }
-    let sid = AC.hash().s;
-    if (!AC.LIBELLES.codeSeanceValide(sid)) sid = AC.rid(8);
-    const el = id => document.getElementById(id);
-    el('code').textContent = sid;
+    corrigerTout();
+  }
 
-    let liaison = '', dernierSignal = 0, page = 0;
-    // Clé des réponses : uniquement sur la tour, jamais envoyée aux joueurs (règle clé).
-    const CLES = { T1: 'A' };
-    const joueurs = new Map();
-    const dejaRepondu = new Set();
-    function rafraichir() {
-      const etat = AC.VOYANT.etatVoyant(liaison);
-      el('voyant').textContent = AC.VOYANT.libelleVoyant(etat);
-      el('voyant').className = 'voy ' + (etat === 'ok' ? 'ok' : etat === 'secours' ? 'secours' : 'coupee');
-      el('relais').textContent = AC.LIBELLES.indicateurRelais(liaison);
-      el('synchro').textContent = AC.VOYANT.texteSynchro(page, '?', dernierSignal, Date.now());
+  // ---- Déchiffrement de la clé (PBKDF2 + AES-GCM, même schéma que la fabrication de la banque)
+  async function charger() {
+    const enc = await (await fetch('bank_enc.json')).json();
+    banque = (await (await fetch('banque-joueur.json')).json()).q.map(x => ({ num: x[0], theme: x[1], niveau: x[2], enonce: x[3], propositions: x[4] }));
+    return enc;
+  }
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function dechiffrer(code, enc) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
+    const k = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(enc.salt), iterations: enc.it, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const clair = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv) }, k, b64(enc.ct));
+    return JSON.parse(new TextDecoder().decode(clair)).k;
+  }
+  el('dechiffrer').addEventListener('click', async () => {
+    const code = el('code-tour').value;
+    el('cle-etat').textContent = 'Déchiffrement…';
+    try {
+      const enc = await charger();
+      cle = await dechiffrer(code, enc);
+      el('cle-etat').textContent = '✓ Clé chargée.';
+      el('code-tour').value = '';
+      corrigerTout();
+    } catch (e) {
+      cle = null;
+      el('cle-etat').textContent = '✗ Code incorrect ou fichier introuvable.';
     }
-    function afficherClassement() {
-      const tb = el('classement').querySelector('tbody');
-      tb.innerHTML = '';
-      const liste = AC.CLASSEMENT.classement([...joueurs.values()]);
-      for (const j of liste) {
-        const tr = document.createElement('tr');
-        [j.rang, j.n, j.av, j.pts, j.barre + ' ' + j.pct + ' %'].forEach(v => {
-          const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
-        });
-        tb.appendChild(tr);
-      }
-      el('vide').style.display = liste.length ? 'none' : '';
-    }
-    // Sujet des diapos (k 'S' = diapo n, k 'T' = test du complément PowerPoint).
-    function surSignal(o) {
-      if (!o || (o.k !== 'S' && o.k !== 'T')) return;
-      dernierSignal = Date.now();
-      if (o.k === 'S') page = +o.n || 0;
-      rafraichir();
-    }
-    // Sujet des joueurs (k 'J' = inscription : identifiant, pseudo, avatar).
-    function surJoueur(o) {
-      if (!o || !o.pid) return;
-      const pid = String(o.pid);
-      if (o.k === 'J' && o.n && !joueurs.has(pid)) {
-        joueurs.set(pid, { pid, n: String(o.n).slice(0, 16), av: String(o.av || '').slice(0, 16), pts: 0 });
-      } else if (o.k === 'R' && joueurs.has(pid) && o.q && o.r) {
-        const cle = pid + '/' + String(o.q);
-        if (dejaRepondu.has(cle)) return;            // une seule réponse par question
-        dejaRepondu.add(cle);
-        if (CLES[o.q] === String(o.r)) joueurs.get(pid).pts += 1;
-      } else {
-        return;
-      }
-      afficherClassement();
-    }
-    const relay = new AC.Relay(null, sid);
-    relay.sub(relay.tS, 'all', surSignal, st => {
-      liaison = st === 'ok' ? (relay.wsUp() ? 'WebSocket' : 'ntfy') : 'reconnexion';
-      rafraichir();
-    });
-    relay.sub(relay.tP, 'all', surJoueur, () => {});
-    el('resync').addEventListener('click', () => {
-      const action = relay.resync();
-      el('synchro').textContent = 'Resynchronisation : ' + action + ' · ' + AC.VOYANT.texteSynchro(page, '?', dernierSignal, Date.now());
-    });
-    el('planb-ok').addEventListener('click', () => {
-      const n = +el('planb').value;
-      if (n > 0) { page = n; dernierSignal = Date.now(); rafraichir(); }
-    });
-    setInterval(rafraichir, 1000);
-    rafraichir();
-    afficherClassement();
-  })();
+  });
+
+  // ---- Relais
+  const relay = new AC.Relay(null, sid);
+  relay.sub(relay.tS, 'all', surSignal, st => { liaison = st === 'ok' ? (relay.wsUp() ? 'WebSocket' : 'ntfy') : 'reconnexion'; rafraichir(); });
+  relay.sub(relay.tP, 'all', surJoueur, () => {});
+  el('resync').addEventListener('click', () => {
+    const action = relay.resync();
+    el('synchro').textContent = 'Resynchronisation : ' + action + ' · ' + AC.VOYANT.texteSynchro(page, '?', dernierSignal, Date.now());
+  });
+  el('planb-ok').addEventListener('click', () => { const n = +el('planb').value; if (n > 0) { page = n; dernierSignal = Date.now(); rafraichir(); } });
+  setInterval(rafraichir, 1000);
+  rafraichir();
+  afficherClassement();
+})();
 </script>
 </body>
 </html>

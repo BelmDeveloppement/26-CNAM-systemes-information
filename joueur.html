@@ -60,6 +60,14 @@ body{max-width:760px;margin:0 auto}
 .ligne{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .titre{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .code{font-family:ui-monospace,Consolas,monospace;font-size:1.25em;color:var(--cy);letter-spacing:.08em}
+
+.champ{padding:.5em;background:#050A14;color:var(--tx);border:1px solid var(--ln);border-radius:8px}
+.voy{display:inline-block;border-radius:10px;padding:.5em 1em;font-weight:800;border:1px solid var(--ln);background:var(--pn2)}
+.voy.ok{border-color:var(--gr);color:var(--gr)}.voy.secours{border-color:var(--am);color:var(--am);border-style:dashed}.voy.coupee{border-color:var(--rd);color:var(--rd)}
+.ligne{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.titre{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.code{font-family:ui-monospace,Consolas,monospace;font-size:1.25em;color:var(--cy);letter-spacing:.08em}
+.barre{font-family:ui-monospace,Consolas,monospace;color:var(--gr);letter-spacing:1px}
 </style>
 </head>
 <body>
@@ -74,63 +82,118 @@ body{max-width:760px;margin:0 auto}
 <div class="card" id="inscription">
   <h2>Inscription</h2>
   <div class="ligne">
-    <label>Pseudo <input id="pseudo" type="text" maxlength="16" style="padding:.5em;background:#050A14;color:var(--tx);border:1px solid var(--ln);border-radius:8px"></label>
-    <label>Avatar <select id="avatar" style="padding:.5em;background:#050A14;color:var(--tx);border:1px solid var(--ln);border-radius:8px"></select></label>
+    <label>Pseudo <input id="pseudo" type="text" maxlength="16" class="champ"></label>
+    <label>Avatar <select id="avatar" class="champ"></select></label>
     <button id="entrer" class="btn go" type="button">Entrer</button>
   </div>
   <p id="erreur" class="ko" role="alert"></p>
   <p id="etat" class="ok"></p>
 </div>
-<div class="card" id="question" hidden>
-  <h2>Question 1 (test)</h2>
-  <p><b>Que signifie le sigle RBAC ?</b></p>
-  <label style="display:block;margin:6px 0"><input type="radio" name="rep" value="A"> A. Contrôle d'accès basé sur les rôles</label>
-  <label style="display:block;margin:6px 0"><input type="radio" name="rep" value="B"> B. Réseau à bande passante large</label>
-  <label style="display:block;margin:6px 0"><input type="radio" name="rep" value="C"> C. Protocole de sauvegarde à distance</label>
-  <label style="display:block;margin:6px 0"><input type="radio" name="rep" value="D"> D. Chiffrement de disque par blocs</label>
-  <div class="ligne" style="margin-top:10px"><button id="repondre" class="btn go sm" type="button">Valider ma réponse</button></div>
-  <p id="reponse-etat" class="muted"></p>
-  <p class="muted">Source : NIST, modèle RBAC, ANSI/INCITS 359-2004, Role Based Access Control.</p>
+<div class="card" id="test-carte" hidden>
+  <h2>Test final</h2>
+  <p class="muted">Chacun à son rythme, sans minuteur. Vous pouvez revenir sur vos réponses jusqu'à la validation, qui est définitive.</p>
+  <div class="ligne"><button id="demarrer" class="btn go sm" type="button">Commencer le test</button></div>
+</div>
+<div class="card" id="test" hidden>
+  <div class="ligne" style="justify-content:space-between"><b id="progression"></b><span class="muted" id="repondues"></span></div>
+  <h2 id="numero" style="margin-top:12px"></h2>
+  <p id="enonce"></p>
+  <div id="choix"></div>
+  <div class="ligne" style="margin-top:12px">
+    <button id="precedent" class="btn alt sm" type="button">Précédent</button>
+    <button id="suivant" class="btn alt sm" type="button">Suivant</button>
+  </div>
+  <div class="ligne" style="margin-top:16px">
+    <button id="valider" class="btn red sm" type="button">Valider le test</button>
+    <button id="confirmer" class="btn red sm" type="button" hidden>Confirmer : validation définitive</button>
+  </div>
+  <p id="test-etat" class="muted"></p>
 </div>
 </div>
 <script>var AC = window.AC || {};</script>
 <script src="engine/transport/relais.js"></script>
 <script src="engine/moteur/classement.js"></script>
 <script src="engine/moteur/libelles.js"></script>
+<script src="engine/moteur/test-final.js"></script>
 <script>
-  (function () {
-    const el = id => document.getElementById(id);
-    const h = (location.hash.replace(/^#/, '').match(/(?:^|&)s=([^&]*)/) || [])[1] || '';
-    const sid = AC.LIBELLES.codeSeanceValide(h) ? h : null;
-    el('code').textContent = sid || 'absent de l’adresse';
-    // Identifiant stable de ce navigateur (règle 8 : un joueur n'est compté qu'une fois).
-    let pid = null;
-    try { pid = localStorage.getItem('jeu26-pid'); if (!pid) { pid = AC.rid(10); localStorage.setItem('jeu26-pid', pid); } }
-    catch (e) { pid = AC.rid(10); }
-    for (const a of AC.CLASSEMENT.avatarsLibres([])) {
-      const o = document.createElement('option'); o.textContent = a; el('avatar').appendChild(o);
+(function () {
+  const el = id => document.getElementById(id);
+  const h = (location.hash.replace(/^#/, '').match(/(?:^|&)s=([^&]*)/) || [])[1] || '';
+  const sid = AC.LIBELLES.codeSeanceValide(h) ? h : null;
+  el('code').textContent = sid || 'absent de l’adresse';
+  let pid = null;
+  try { pid = localStorage.getItem('jeu26-pid'); if (!pid) { pid = AC.rid(10); localStorage.setItem('jeu26-pid', pid); } }
+  catch (e) { pid = AC.rid(10); }
+  for (const a of AC.CLASSEMENT.avatarsLibres([])) { const o = document.createElement('option'); o.textContent = a; el('avatar').appendChild(o); }
+  const relay = sid ? new AC.Relay(null, sid) : null;
+  if (relay) relay.sub(relay.tP, 'all', () => {}, () => {});   // ouvre la liaison WebSocket
+
+  // ---- Inscription
+  el('entrer').addEventListener('click', async () => {
+    const pseudo = el('pseudo').value.trim();
+    if (!pseudo) { el('erreur').textContent = 'Saisissez un pseudo.'; return; }
+    if (!relay) { el('erreur').textContent = 'Code de séance absent de l’adresse.'; return; }
+    el('erreur').textContent = '';
+    const av = el('avatar').value;
+    const ok = await relay.post(relay.tP, { k: 'J', pid, n: pseudo, av });
+    el('etat').textContent = ok ? 'Inscrit : ' + pseudo + ' (' + av + ').' : 'Envoi impossible pour le moment, réessayez.';
+    if (ok) el('test-carte').hidden = false;
+  });
+
+  // ---- Test final : questions tirées pour la séance, ordre des réponses propre à ce joueur
+  let questions = [], reps = {}, idx = 0, valide = false;
+  el('demarrer').addEventListener('click', async () => {
+    if (!sid) return;
+    if (!questions.length) {
+      const r = await fetch('banque-joueur.json');
+      const b = await r.json();
+      const banque = b.q.map(x => ({ num: x[0], theme: x[1], niveau: x[2], enonce: x[3], propositions: x[4] }));
+      const tirage = AC.TEST.tirer(banque, sid);
+      questions = AC.TEST.choixEtudiant(tirage, sid + '|' + pid);
     }
-    const relay = sid ? new AC.Relay(null, sid) : null;
-    // Ouvre la liaison WebSocket (sans suivre les messages) : sans abonnement, le relais n'est pas ouvert.
-    if (relay) relay.sub(relay.tP, 'all', () => {}, () => {});
-    el('entrer').addEventListener('click', async () => {
-      const pseudo = el('pseudo').value.trim();
-      if (!pseudo) { el('erreur').textContent = 'Saisissez un pseudo.'; return; }
-      if (!relay) { el('erreur').textContent = 'Code de séance absent de l’adresse.'; return; }
-      el('erreur').textContent = '';
-      const av = el('avatar').value;
-      const ok = await relay.post(relay.tP, { k: 'J', pid, n: pseudo, av });
-      el('etat').textContent = ok ? 'Inscrit : ' + pseudo + ' (' + av + '). Vous apparaissez dans le classement de la tour.' : 'Envoi impossible pour le moment, réessayez.';
-      if (ok) el('question').hidden = false;
+    el('test').hidden = false;
+    el('test-carte').hidden = true;
+    afficher();
+  });
+  function afficher() {
+    const q = questions[idx];
+    el('progression').textContent = 'Question ' + (idx + 1) + ' / ' + questions.length;
+    el('repondues').textContent = Object.keys(reps).length + ' répondue(s)';
+    el('numero').textContent = 'Question ' + (idx + 1);
+    el('enonce').textContent = q.enonce;
+    const c = el('choix'); c.innerHTML = '';
+    const options = q.perm.map((orig, j) => ({ j, t: q.propositions[orig] })).concat([{ j: 'nsp', t: 'Je ne sais pas' }]);
+    options.forEach(o => {
+      const lab = document.createElement('label'); lab.style.display = 'block'; lab.style.margin = '6px 0';
+      const inp = document.createElement('input'); inp.type = 'radio'; inp.name = 'choix'; inp.value = String(o.j);
+      inp.checked = reps[q.num] !== undefined && String(reps[q.num]) === String(o.j);
+      inp.disabled = valide;
+      inp.addEventListener('change', () => { reps[q.num] = o.j === 'nsp' ? 'nsp' : o.j; afficher(); });
+      lab.appendChild(inp);
+      const label = o.j === 'nsp' ? '— ' : 'ABCD'[o.j] + '. ';
+      lab.appendChild(document.createTextNode(' ' + label + o.t));
+      c.appendChild(lab);
     });
-    // Réponse : seule la lettre part au relais ; la bonne réponse reste sur la tour (règle : clé jamais en clair côté joueur).
-    el('repondre').addEventListener('click', async () => {
-      const choix = document.querySelector('input[name="rep"]:checked');
-      if (!choix) { el('reponse-etat').textContent = 'Choisissez une réponse.'; return; }
-      const ok = await relay.post(relay.tP, { k: 'R', pid, q: 'T1', r: choix.value });
-      el('reponse-etat').textContent = ok ? 'Réponse enregistrée (une seule réponse par question).' : 'Envoi impossible pour le moment, réessayez.';
-    });
-  })();
+    el('precedent').disabled = idx === 0 || valide;
+    el('suivant').disabled = idx >= questions.length - 1;
+    el('valider').hidden = valide;
+    el('confirmer').hidden = true;
+  }
+  el('precedent').addEventListener('click', () => { if (idx > 0) { idx--; afficher(); } });
+  el('suivant').addEventListener('click', () => { if (idx < questions.length - 1) { idx++; afficher(); } });
+  el('valider').addEventListener('click', () => {
+    const n = Object.keys(reps).length;
+    el('test-etat').textContent = 'Vous avez répondu à ' + n + ' question(s) sur ' + questions.length + '. Les questions sans réponse comptent comme blanches.';
+    el('confirmer').hidden = false;
+  });
+  el('confirmer').addEventListener('click', async () => {
+    const ok = await relay.post(relay.tP, { k: 'V', pid, rep: reps });
+    if (!ok) { el('test-etat').textContent = 'Envoi impossible pour le moment : réessayez, le test n’est pas encore validé.'; return; }
+    valide = true;
+    el('test-etat').textContent = '✓ Test validé. Il ne peut plus être modifié.';
+    afficher();
+  });
+})();
 </script>
 </body>
 </html>

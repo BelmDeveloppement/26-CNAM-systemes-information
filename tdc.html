@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>TDC · Jeu 26 · Systèmes d'information</title>
+</head>
+<body>
+<!-- © 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés. -->
+<h1>TDC · Jeu 26 · Systèmes d'information</h1>
+<p id="voyant">■ COUPÉE</p>
+<p id="relais">relais non connecté</p>
+<p id="synchro">aucune page reçue · aucun signal PowerPoint reçu</p>
+<button id="resync" type="button">Resynchroniser</button>
+<label>Plan B manuel, numéro de diapo <input id="planb" type="number" min="1"></label>
+<button id="planb-ok" type="button">Caler la projection</button>
+<button id="nouvelle" type="button" disabled>Nouvelle partie (à câbler)</button>
+
+<script src="engine/moteur/voyant.js"></script>
+<script src="engine/moteur/libelles.js"></script>
+<script>
+  // Test de cohérence : le moteur doit être chargé par sous-module (règle 41).
+  if (!window.AC || !AC.VOYANT || !AC.LIBELLES) {
+    document.body.insertAdjacentHTML('afterbegin', '<p>⚠ Moteur introuvable : vérifier le sous-module engine/.</p>');
+  }
+  // Liaison reçue du transport (à brancher sur transport/relais.js).
+  let liaison = '';
+  function rafraichir() {
+    const etat = AC.VOYANT.etatVoyant(liaison);
+    document.getElementById('voyant').textContent = AC.VOYANT.libelleVoyant(etat);
+    document.getElementById('relais').textContent = AC.LIBELLES.indicateurRelais(liaison);
+  }
+  document.getElementById('resync').addEventListener('click', () => {
+    // Le choix réabonnement / réouverture vient du moteur.
+    const action = AC.VOYANT.actionResync(liaison === 'WebSocket');
+    document.getElementById('synchro').textContent = 'Resynchronisation : ' + action;
+  });
+  document.getElementById('planb-ok').addEventListener('click', () => {
+    const n = document.getElementById('planb').value;
+    document.getElementById('synchro').textContent = n ? 'page ' + n + ' (saisie manuelle)' : 'aucune page reçue';
+  });
+  window.__setLiaison = (l) => { liaison = l; rafraichir(); };
+  rafraichir();
+</script>
+</body>
+</html>

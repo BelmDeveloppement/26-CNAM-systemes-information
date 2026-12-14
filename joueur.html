@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>JOUEUR · Jeu 26 · Systèmes d'information</title>
+</head>
+<body>
+<!-- © 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés. -->
+<h1>Jeu 26 · Connexion</h1>
+<p>Ouvrez le lien PC ci-dessous (à utiliser en premier). Le QR code est un secours téléphone.</p>
+<label>Pseudo <input id="pseudo" type="text" maxlength="16"></label>
+<label>Avatar <select id="avatar"></select></label>
+<button id="entrer" type="button">Entrer</button>
+<p id="erreur" role="alert"></p>
+
+<script src="engine/moteur/classement.js"></script>
+<script src="engine/moteur/libelles.js"></script>
+<script>
+  const sel = document.getElementById('avatar');
+  // Avatars libres seulement ; la liste des avatars déjà pris arrive du relais.
+  for (const a of AC.CLASSEMENT.avatarsLibres([])) {
+    const o = document.createElement('option'); o.textContent = a; sel.appendChild(o);
+  }
+  document.getElementById('entrer').addEventListener('click', () => {
+    const pseudo = document.getElementById('pseudo').value.trim();
+    document.getElementById('erreur').textContent = pseudo ? '' : 'Saisissez un pseudo.';
+  });
+</script>
+</body>
+</html>

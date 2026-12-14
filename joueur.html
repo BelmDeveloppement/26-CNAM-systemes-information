@@ -83,7 +83,7 @@ body{max-width:760px;margin:0 auto}
   <h2>Inscription</h2>
   <div class="ligne">
     <label>Pseudo <input id="pseudo" type="text" maxlength="16" class="champ"></label>
-    <label>Avatar <select id="avatar" class="champ"></select></label>
+    <span class="champ">Avatar <span id="avatars" style="display:inline-flex;flex-wrap:wrap;gap:6px;vertical-align:middle"></span></span>
     <button id="entrer" class="btn go" type="button">Entrer</button>
   </div>
   <p id="erreur" class="ko" role="alert"></p>
@@ -124,7 +124,25 @@ body{max-width:760px;margin:0 auto}
   let pid = null;
   try { pid = localStorage.getItem('jeu26-pid'); if (!pid) { pid = AC.rid(10); localStorage.setItem('jeu26-pid', pid); } }
   catch (e) { pid = AC.rid(10); }
-  for (const a of AC.CLASSEMENT.avatarsLibres([])) { const o = document.createElement('option'); o.textContent = a; el('avatar').appendChild(o); }
+  // Figurines : une case par avatar libre, l'avatar choisi est marqué ✓ (pas seulement par la couleur).
+  let avChoisi = null;
+  function choisirAvatar(a) {
+    avChoisi = a;
+    for (const b of document.querySelectorAll('#avatars button')) {
+      const on = b.dataset.av === a;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.textContent = b.dataset.av + (on ? ' ✓' : '');
+    }
+  }
+  const libres = AC.CLASSEMENT.avatarsLibres([]);
+  for (const a of libres) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.dataset.av = a; b.textContent = a;
+    b.setAttribute('aria-label', 'Avatar ' + a); b.style.fontSize = '1.5em'; b.style.padding = '.1em .35em';
+    b.addEventListener('click', () => choisirAvatar(a));
+    el('avatars').appendChild(b);
+  }
+  if (libres.length) choisirAvatar(libres[0]);
   const relay = sid ? new AC.Relay(null, sid) : null;
   if (relay) relay.sub(relay.tP, 'all', () => {}, () => {});   // ouvre la liaison WebSocket
 
@@ -134,7 +152,7 @@ body{max-width:760px;margin:0 auto}
     if (!pseudo) { el('erreur').textContent = 'Saisissez un pseudo.'; return; }
     if (!relay) { el('erreur').textContent = 'Code de séance absent de l’adresse.'; return; }
     el('erreur').textContent = '';
-    const av = el('avatar').value;
+    const av = avChoisi || '';
     const ok = await relay.post(relay.tP, { k: 'J', pid, n: pseudo, av });
     el('etat').textContent = ok ? 'Inscrit : ' + pseudo + ' (' + av + ').' : 'Envoi impossible pour le moment, réessayez.';
     if (ok) el('test-carte').hidden = false;

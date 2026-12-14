@@ -126,6 +126,7 @@ body{max-width:1100px;margin:0 auto;padding:10px}
 <script src="engine/moteur/libelles.js"></script>
 <script src="engine/moteur/classement.js"></script>
 <script src="engine/moteur/test-final.js"></script>
+<script src="engine/moteur/chiffrement.js"></script>
 <script>
 (function () {
   if (!window.AC || !AC.Relay || !AC.VOYANT || !AC.LIBELLES || !AC.CLASSEMENT || !AC.TEST) {
@@ -191,7 +192,7 @@ body{max-width:1100px;margin:0 auto;padding:10px}
   function afficherClassement() {
     const tb = el('classement').querySelector('tbody');
     tb.innerHTML = '';
-    const liste = AC.CLASSEMENT.classement([...joueurs.values()]);
+    const liste = AC.CLASSEMENT.classement([...joueurs.values()], 50);
     for (const j of liste) {
       const tr = document.createElement('tr');
       [j.rang, j.n, j.av, j.pts || 0, j.barre + ' ' + j.pct + ' %'].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
@@ -219,18 +220,12 @@ body{max-width:1100px;margin:0 auto;padding:10px}
     return enc;
   }
   const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  async function dechiffrer(code, enc) {
-    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
-    const k = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(enc.salt), iterations: enc.it, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    const clair = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv) }, k, b64(enc.ct));
-    return JSON.parse(new TextDecoder().decode(clair)).k;
-  }
   el('dechiffrer').addEventListener('click', async () => {
     const code = el('code-tour').value;
     el('cle-etat').textContent = 'Déchiffrement…';
     try {
       const enc = await charger();
-      cle = await dechiffrer(code, enc);
+      cle = await AC.CHIFFREMENT.dechiffrer(code, enc);
       el('cle-etat').textContent = '✓ Clé chargée.';
       el('code-tour').value = '';
       corrigerTout();

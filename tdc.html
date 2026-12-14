@@ -115,6 +115,9 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   el('code').textContent = sid;
 
   let liaison = '', dernierSignal = 0, page = 0;
+  let testEtat = '', coursQ = null;
+  const coursRep = new Map();   // réponses de cours : pid -> { numéro de question: réponse }
+  function nbCours() { let n = 0; for (const m of coursRep.values()) n += Object.keys(m).length; return n; }
   const joueurs = new Map();   // pid -> {pid, n, av, pts}
   const valides = new Map();   // pid -> réponses validées
   let cle = null, banque = null, derniers = [];
@@ -124,12 +127,21 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     el('voyant').textContent = AC.VOYANT.libelleVoyant(etat);
     el('voyant').className = 'voy ' + (etat === 'ok' ? 'ok' : etat === 'secours' ? 'secours' : 'coupee');
     el('relais').textContent = AC.LIBELLES.indicateurRelais(liaison);
-    el('synchro').textContent = AC.VOYANT.texteSynchro(page, '?', dernierSignal, Date.now());
+    el('synchro').textContent = AC.VOYANT.texteSynchro(page, '?', dernierSignal, Date.now())
+      + ' · test : ' + (testEtat || 'pas encore ouvert')
+      + (coursQ ? ' · question de cours ' + coursQ + ' projetée' : '')
+      + ' · réponses de cours reçues : ' + nbCours();
   }
   function surSignal(o) {
     if (!o || (o.k !== 'S' && o.k !== 'T')) return;
     dernierSignal = Date.now();
-    if (o.k === 'S') page = +o.n || 0;
+    if (o.k === 'S') {
+      page = +o.n || 0;
+      const g = o.g == null ? '' : String(o.g);
+      if (g === 'TEST') testEtat = 'ouvert';
+      else if (g === 'TEST:c') testEtat = 'clos';
+      coursQ = /^\d+$/.test(g) ? +g : null;
+    }
     rafraichir();
   }
 
@@ -220,6 +232,13 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   function surJoueur(o) {
     if (!o || !o.pid) return;
     const pid = String(o.pid);
+    if (o.k === 'C' && o.q != null) {   // réponse à une question projetée
+      const m = coursRep.get(pid) || {};
+      m[String(o.q)] = String(o.rep);
+      coursRep.set(pid, m);
+      rafraichir();
+      return;
+    }
     if (o.k === 'J' && o.n && !joueurs.has(pid)) {
       joueurs.set(pid, { pid, n: String(o.n).slice(0, 16), av: String(o.av || '').slice(0, 16), pts: 0 });
     } else if (o.k === 'V' && joueurs.has(pid) && o.rep && !valides.has(pid)) {
@@ -287,7 +306,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     const ok = window.confirm('Nouvelle partie : les joueurs connectés seront renvoyés à l\'accueil et leurs réponses locales effacées.\n\nAvez-vous exporté la synthèse ? Cliquez sur OK pour remettre à zéro, Annuler pour revenir.');
     if (!ok) return;
     const sent = await relay.post(relay.tS, { k: 'R', ts: Date.now() });
-    joueurs.clear(); valides.clear(); derniers = [];
+    joueurs.clear(); valides.clear(); derniers = []; coursRep.clear(); coursQ = null; testEtat = '';
     corrigerTout();
     el('nouvelle-etat').textContent = sent ? 'Nouvelle partie lancée : les écrans joueurs sont remis à zéro.' : 'Remise à zéro faite ici ; envoi aux joueurs impossible pour le moment (relais).';
   });

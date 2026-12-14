@@ -59,10 +59,19 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   <p id="erreur" class="ko" role="alert"></p>
   <p id="etat" class="ok"></p>
 </div>
+<p id="diapo-info" class="muted" role="status">Diapo projetée : aucune. En attente du PowerPoint.</p>
+<div class="card" id="cours" hidden>
+  <h2 id="cours-titre">Question de cours</h2>
+  <p class="muted" id="cours-etat"></p>
+  <p id="cours-enonce"></p>
+  <div id="cours-choix"></div>
+  <p id="cours-retour" class="ok" role="status"></p>
+</div>
 <div class="card" id="test-carte" hidden>
   <h2>Test final</h2>
   <p class="muted">Chacun à son rythme, sans minuteur. Vous pouvez aller d'une question à l'autre dans l'ordre que vous voulez et revenir sur vos réponses jusqu'à la validation, qui est définitive.</p>
-  <div class="ligne"><button id="demarrer" class="btn go sm" type="button">Commencer le test</button></div>
+  <p id="test-attente" class="muted">En attente : l’enseignant ouvre le test à l’écran.</p>
+  <div class="ligne"><button id="demarrer" class="btn go sm" type="button" disabled>Commencer le test</button></div>
 </div>
 <div class="card" id="test" hidden>
   <div class="ligne" style="justify-content:space-between"><b id="progression"></b><span class="muted" id="repondues"></span></div>
@@ -120,7 +129,6 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   const relay = sid ? new AC.Relay(null, sid) : null;
   if (relay) {
     relay.sub(relay.tP, 'all', () => {}, () => {});   // ouvre la liaison
-    relay.sub(relay.tS, 'all', o => { if (o && o.k === 'R') reinitialiser(); }, () => {});   // remise à zéro de la tour
   }
 
   // Inscription
@@ -137,6 +145,57 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 
   // Test final : questions tirées pour la séance, ordre des réponses propre à ce joueur
   let questions = [], reps = {}, idx = 0, valide = false;
+  // Diapos du PowerPoint (règle 33 et convention JeuxLive) : « TEST » ouvre le test, « TEST:c » le clôt ;
+  // une diapo étiquetée par un numéro de question affiche cette question, qui n'est réponsive que pendant la projection.
+  let testOuvert = false, testClos = false, coursQ = null, coursDonnees = null;
+  if (relay) relay.sub(relay.tS, 'all', surDiapo, () => {});   // diapos, test final, remise à zéro de la tour
+
+  function surDiapo(o) {
+    if (!o) return;
+    if (o.k === 'R') { reinitialiser(); return; }   // remise à zéro de la tour
+    if (o.k === 'T') { el('diapo-info').textContent = 'Liaison avec le PowerPoint : signal de test reçu.'; return; }
+    if (o.k !== 'S') return;
+    const g = o.g == null ? '' : String(o.g);
+    el('diapo-info').textContent = 'Diapo projetée : ' + (+o.n || 0);
+    if (g === 'TEST') { testOuvert = true; testClos = false; }
+    else if (g === 'TEST:c') { testOuvert = false; testClos = true; }
+    majTest();
+    if (/^\d+$/.test(g)) montrerCoursQuestion(+g); else masquerCoursQuestion();
+  }
+  function majTest() {
+    el('demarrer').disabled = !testOuvert || valide;
+    el('test-attente').textContent = testClos ? 'Le test est clos par l’enseignant.'
+      : testOuvert ? 'Le test est ouvert : vous pouvez commencer.'
+      : 'En attente : l’enseignant ouvre le test à l’écran.';
+  }
+  function masquerCoursQuestion() { coursQ = null; el('cours').hidden = true; }
+  async function montrerCoursQuestion(n) {
+    if (!coursDonnees) coursDonnees = await (await fetch('cours-questions.json')).json();
+    const q = coursDonnees.find(x => x.q === n);
+    if (!q) { masquerCoursQuestion(); return; }
+    coursQ = n;
+    el('cours').hidden = false;
+    el('cours-titre').textContent = 'Question de cours ' + n + ' (projetée)';
+    el('cours-etat').textContent = 'Répondez pendant que la question est projetée.';
+    el('cours-enonce').textContent = q.enonce;
+    el('cours-retour').textContent = '';
+    const c = el('cours-choix'); c.innerHTML = '';
+    q.options.forEach((t, j) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'opt';
+      b.style.setProperty('--oc', LCOL[j]);
+      b.setAttribute('aria-label', 'Réponse ' + 'ABCD'[j] + ' : ' + t);
+      const lt = document.createElement('span'); lt.className = 'lt'; lt.textContent = 'ABCD'[j];
+      const tx = document.createElement('span'); tx.textContent = t;
+      b.appendChild(lt); b.appendChild(tx);
+      b.addEventListener('click', async () => {
+        if (coursQ !== n) return;   // plus réponsive dès que la diapo n'est plus projetée
+        const ok = await relay.post(relay.tP, { k: 'C', pid, q: n, rep: j });
+        el('cours-retour').textContent = ok ? 'Réponse enregistrée : ' + 'ABCD'[j] + ' (question ' + n + ').' : 'Envoi impossible, réessayez.';
+      });
+      c.appendChild(b);
+    });
+  }
   el('demarrer').addEventListener('click', async () => {
     if (!sid) return;
     if (!questions.length) {
@@ -176,7 +235,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'opt' + (sel ? ' sel' : '');
       b.style.setProperty('--oc', o.col);
-      b.disabled = valide;
+      b.disabled = valide || testClos;
       b.setAttribute('aria-pressed', sel ? 'true' : 'false');
       const lt = document.createElement('span'); lt.className = 'lt'; lt.textContent = o.lettre;
       const tx = document.createElement('span'); tx.textContent = o.t + (sel ? '  ✓ choisie' : '');
@@ -186,6 +245,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     });
     el('precedent').disabled = idx === 0 || valide;
     el('suivant').disabled = idx >= questions.length - 1 || valide;
+    majTest();
     el('valider').hidden = valide;
     el('confirmer').hidden = true;
   }
@@ -211,6 +271,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     pid = AC.rid(10);
     try { localStorage.setItem('jeu26-pid', pid); } catch (e) {}
     el('test').hidden = true; el('test-carte').hidden = true;
+    masquerCoursQuestion();
     el('inscription').hidden = false;
     el('pseudo').value = ''; el('etat').textContent = 'Nouvelle partie : saisissez à nouveau votre pseudo.'; el('erreur').textContent = '';
     el('test-etat').textContent = '';

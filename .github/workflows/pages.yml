@@ -26,6 +26,7 @@ jobs:
           cp tdc.html joueur.html _site/
           cp -r engine/transport engine/moteur _site/engine/
           cp publication/banque-joueur.json publication/bank_enc.json _site/
+          cp publication/cours-questions.json _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

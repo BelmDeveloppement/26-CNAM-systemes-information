@@ -6,3 +6,4 @@ data/bank_sources.json
 data/questions.json
 *.secret
 *.txt
+dist/

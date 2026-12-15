@@ -180,10 +180,26 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     const nom = el('pseudo').value.trim();
     if (!nom || !relay) { el('sig-etat').textContent = 'Inscrivez-vous avant de signaler un problème.'; return; }
     const rec = AC.SIG.signalementJoueur({ id: AC.rid(12), pid, n: nom, qid: coursQ != null ? String(coursQ) : '', page: diapoN, type: el('sig-type').value, txt: el('sig-txt').value.trim(), ts: Date.now() });
-    const ok = await relay.post(relay.tP, { k: 'G', pid, sig: rec });
-    el('sig-etat').textContent = ok ? 'Signalement envoyé. Il est à approuver par l’enseignant.' : 'Envoi impossible pour le moment : réessayez.';
-    if (ok) el('sig-txt').value = '';
+    // Hors ligne : le signalement est gardé sur cet appareil et renvoyé dès que la liaison revient
+    const file = sigAttente();
+    file.push(rec);
+    sigSauver(file);
+    el('sig-txt').value = '';
+    await envoyerSigAttente();
   });
+  function sigAttente() { try { return JSON.parse(localStorage.getItem('jeu26-sig-attente') || '[]'); } catch (e) { return []; } }
+  function sigSauver(f) { try { localStorage.setItem('jeu26-sig-attente', JSON.stringify(f)); } catch (e) {} }
+  async function envoyerSigAttente() {
+    const file = sigAttente();
+    if (!file.length || !relay) { el('sig-etat').textContent = file.length ? file.length + ' signalement(s) gardé(s) sur cet appareil, en attente de liaison.' : ''; return; }
+    const reste = [];
+    for (const rec of file) { const ok = await relay.post(relay.tP, { k: 'G', pid, sig: rec }); if (!ok) reste.push(rec); }
+    sigSauver(reste);
+    el('sig-etat').textContent = reste.length
+      ? reste.length + ' signalement(s) en attente de liaison (renvoi automatique).'
+      : 'Signalement envoyé. Il est à approuver par l’enseignant.';
+  }
+  setInterval(() => { if (!APERCU && sigAttente().length) envoyerSigAttente(); }, 20000);
 
   function surDiapo(o) {
     if (!o) return;

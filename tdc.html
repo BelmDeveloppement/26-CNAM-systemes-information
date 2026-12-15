@@ -53,7 +53,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   <button id="planb-ok" class="btn alt sm" type="button">Caler la projection</button>
   <span class="sep"></span>
   <button id="btn-detail" class="btn alt sm" type="button">Correction détaillée</button>
-  <button id="btn-export" class="btn alt sm" type="button">Exporter (CSV)</button>
+  <button id="btn-export" class="btn alt sm" type="button">Exporter (xlsx)</button>
   <button id="nouvelle" class="btn red sm" type="button">Nouvelle partie</button>
 </div>
 <div class="wrap">
@@ -71,7 +71,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     <p id="live-enonce"></p>
     <div id="live-choix"></div>
     <p id="live-bonne" class="ok" role="status"></p>
-    <div class="ligne"><button id="live-expl" class="btn alt sm" type="button" disabled>Explications détaillées</button></div>
+    <div class="ligne"><button id="live-expl" class="btn alt sm" type="button" disabled>Explications détaillées</button><button id="live-fermer" class="btn alt sm" type="button">Fermer la question</button></div>
     <div id="live-expl-texte" class="det" hidden></div>
     <h3>Réponses des joueurs</h3>
     <p id="live-repartition" class="muted"></p>
@@ -80,6 +80,9 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 </div>
 <div class="card" id="carte-signal">
   <h2>Signalements</h2>
+  <label>Signalement de l’enseignant <select id="sige-type" class="champ"></select></label>
+  <label>Précisez <textarea id="sige-txt" maxlength="500" class="champ"></textarea></label>
+  <button id="sige-envoyer" class="btn alt sm" type="button">Ajouter un signalement (enseignant)</button>
   <p id="sig-compte" class="muted"></p>
   <div class="ligne">
     <button id="sig-backlog" class="btn alt sm" type="button">⬇ Revue de backlog (CSV)</button>
@@ -316,40 +319,104 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     return new TextEncoder().encode('﻿' + lignes.concat(['', COPYRIGHT]).join('\r\n'));
   }
 
-  // Export du test (règle 34) : fermeture + ZIP. Version B : fichiers CSV, pas encore des .xlsx.
+  // Exports en .xlsx (règle 34) : classeurs minimaux générés ici, puis rangés dans un ZIP « 26-AAAA-MM-JJ.zip ».
   // Nom et prénom n'apparaissent que dans ces fichiers, jamais à l'écran joueur ni projeté.
-  el('test-fermer').addEventListener('click', async () => {
-    if (!cle || !banque) { el('test-erreur').textContent = 'Chargez la clé (code de la tour) avant l’export.'; return; }
-    await signalerTest('TEST:c');
-    const date = new Date().toISOString().slice(0, 10);
-    const synthese = ['Pseudo;Nom;Prénom;Bonnes;Mauvaises;Blanches;Note /20;Réussite;Statut'];
-    const detail = ['Pseudo;Nom;Prénom;Question;Énoncé;Réponse donnée;Bonne réponse;Résultat'];
+  const encodeur = new TextEncoder();
+  function xmlEchap(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function colonne(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+  function feuilleXml(f) {
+    const lignes = [f.entetes].concat(f.lignes);
+    let rows = '';
+    lignes.forEach((ligne, r) => {
+      let cells = '';
+      ligne.forEach((v, c) => {
+        const ref = colonne(c) + (r + 1);
+        if (r === 0) cells += '<c r="' + ref + '" s="1" t="inlineStr"><is><t>' + xmlEchap(v) + '</t></is></c>';
+        else if (typeof v === 'number') cells += '<c r="' + ref + '" s="' + (f.notes && f.notes.includes(c) ? 2 : 0) + '"><v>' + v + '</v></c>';
+        else if (v !== '' && v !== undefined) cells += '<c r="' + ref + '" t="inlineStr"><is><t>' + xmlEchap(v) + '</t></is></c>';
+      });
+      rows += '<row r="' + (r + 1) + '">' + cells + '</row>';
+    });
+    const largeurs = f.entetes.map((h, c) => {
+      const longueurs = [String(h).length].concat(f.lignes.map(l => String(l[c] == null ? '' : l[c]).length));
+      return '<col min="' + (c + 1) + '" max="' + (c + 1) + '" width="' + Math.min(48, Math.max(12, Math.max(...longueurs) + 2)) + '" customWidth="1"/>';
+    }).join('');
+    const fin = colonne(f.entetes.length - 1) + (f.lignes.length + 1);
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + largeurs + '</cols><sheetData>' + rows + '</sheetData><autoFilter ref="A1:' + fin + '"/></worksheet>';
+  }
+  async function classeur(feuilles) {
+    const entete = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const ct = entete + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + feuilles.map((f, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>';
+    const racine = entete + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + rel + '/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+    const wb = entete + '<workbook xmlns="' + ns + '" xmlns:r="' + rel + '"><sheets>' + feuilles.map((f, i) => '<sheet name="' + xmlEchap(f.nom) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>';
+    const wbRels = entete + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + feuilles.map((f, i) => '<Relationship Id="rId' + (i + 1) + '" Type="' + rel + '/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (feuilles.length + 1) + '" Type="' + rel + '/styles" Target="styles.xml"/></Relationships>';
+    const styles = entete + '<styleSheet xmlns="' + ns + '"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEBF7"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>';
+    const parties = [
+      { nom: '[Content_Types].xml', octets: encodeur.encode(ct) }, { nom: '_rels/.rels', octets: encodeur.encode(racine) },
+      { nom: 'xl/workbook.xml', octets: encodeur.encode(wb) }, { nom: 'xl/_rels/workbook.xml.rels', octets: encodeur.encode(wbRels) },
+      { nom: 'xl/styles.xml', octets: encodeur.encode(styles) }
+    ];
+    feuilles.forEach((f, i) => parties.push({ nom: 'xl/worksheets/sheet' + (i + 1) + '.xml', octets: encodeur.encode(feuilleXml(f)) }));
+    return new Uint8Array(await fabriquerZip(parties).arrayBuffer());
+  }
+  // Tableaux de l'export : synthèse (test final + note au fil de l'eau), détail du test, classement, signalements
+  function tableaux() {
+    const synthese = [], detail = [], classementL = [], signaux = [];
     for (const { j, r } of derniers) {
-      synthese.push([j.n, j.nom || '', j.prenom || '', r.bonnes, r.mauvaises, r.blanches, r.note.toFixed(1).replace('.', ','), r.reussite ? '✓ réussi' : '✗ non réussi', '✓ terminé'].join(';'));
+      synthese.push([j.n, j.nom || '', j.prenom || '', r ? r.bonnes : '', r ? r.mauvaises : '', r ? r.blanches : '',
+        r ? r.note : '', r ? (r.reussite ? '✓ réussi' : '✗ non réussi') : 'correction incomplète',
+        pointsCours(j.pid), noteFilEau(j.pid), '✓ terminé']);
     }
     for (const [pid, rep] of valides) {
       const j = joueurs.get(pid);
       if (!j) continue;
-      for (const c of tirageDe(pid)) {
+      let ordre;
+      try { ordre = tirageDe(pid); } catch (e) { continue; }
+      for (const c of ordre) {
         const q = banque.find(x => x.num === c.num);
-        const lettre = 'ABCD'[cle[String(c.num)][0]];
-        const bonne = AC.TEST.positionBonne(c, lettre);
+        const kc = cle[String(c.num)];
+        if (!q || !kc) continue;
+        const bonne = AC.TEST.positionBonne(c, 'ABCD'[kc[0]]);
         const reponse = rep[c.num];
         const txt = reponse === undefined ? 'sans réponse' : reponse === 'nsp' ? 'Je ne sais pas' : c.propositions[c.perm[reponse]];
         const res = reponse === undefined || reponse === 'nsp' ? 'sans point' : reponse === bonne ? '+1' : '−1/3';
-        detail.push([j.n, j.nom || '', j.prenom || '', c.num, '"' + q.enonce.replace(/"/g, '""') + '"', '"' + txt.replace(/"/g, '""') + '"', '"' + c.propositions[c.perm[bonne]].replace(/"/g, '""') + '"', res].join(';'));
+        detail.push([j.n, j.nom || '', j.prenom || '', c.num, q.enonce, txt, c.propositions[c.perm[bonne]], res]);
       }
     }
-    const fichiers = [
-      { nom: '26_Synthese_classe.csv', octets: csv(synthese) },
-      { nom: '26_Detail_test.csv', octets: csv(detail) }
-    ];
-    const zip = fabriquerZip(fichiers);
+    for (const r of AC.CLASSEMENT.classement([...joueurs.values()].map(j => ({ pid: j.pid, n: j.n, av: j.av, pts: pointsCours(j.pid) })))) {
+      classementL.push([r.rang, r.n, r.pts, r.pct]);
+    }
+    for (const g of sigs) signaux.push([g.n, g.from || 'joueur', g.type, g.txt, g.st, g.qid ? 'Question ' + g.qid : '']);
+    return { synthese, detail, classementL, signaux };
+  }
+  const COPYRIGHT_XLSX = '© 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.';
+  function feuillesDe(t) {
+    return {
+      synthese: { nom: 'Synthèse', entetes: ['Pseudo', 'Nom', 'Prénom', 'Bonnes', 'Mauvaises', 'Blanches', 'Note test /20', 'Réussite', 'Points de cours', 'Note au fil de l’eau /20', 'Statut'], lignes: t.synthese.concat([[], [COPYRIGHT_XLSX]]), notes: [6, 9] },
+      detail: { nom: 'Détail test', entetes: ['Pseudo', 'Nom', 'Prénom', 'Question', 'Énoncé', 'Réponse donnée', 'Bonne réponse', 'Résultat'], lignes: t.detail.concat([[], [COPYRIGHT_XLSX]]) },
+      classement: { nom: 'Classement', entetes: ['Rang', 'Pseudo', 'Points de cours', 'Progression (%)'], lignes: t.classementL.concat([[], [COPYRIGHT_XLSX]]) },
+      signaux: { nom: 'Signalements', entetes: ['Pseudo', 'Origine', 'Type', 'Texte', 'Statut', 'Question'], lignes: t.signaux.concat([[], [COPYRIGHT_XLSX]]) }
+    };
+  }
+  function telecharger(blob, nom) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(zip);
-    a.download = '26-' + date + '.zip';
-    a.click();
+    a.href = URL.createObjectURL(blob); a.download = nom; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  el('test-fermer').addEventListener('click', async () => {
+    if (!cle || !banque) { el('test-erreur').textContent = 'Chargez la clé (code de la tour) avant l’export.'; return; }
+    await signalerTest('TEST:c');
+    const date = new Date().toISOString().slice(0, 10);
+    const f = feuillesDe(tableaux());
+    const fichiers = [
+      { nom: '26_Test-final_Synthese_classe.xlsx', octets: await classeur([f.synthese]) },
+      { nom: '26_Test-final_Detail.xlsx', octets: await classeur([f.detail]) },
+      { nom: '26_Classement_seance.xlsx', octets: await classeur([f.classement]) },
+      { nom: '26_Signalements.xlsx', octets: await classeur([f.signaux]) }
+    ];
+    telecharger(fabriquerZip(fichiers), '26-' + date + '.zip');
     el('test-erreur').textContent = '';
   });
 
@@ -388,18 +455,26 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     const tbody = el('resultats').querySelector('tbody');
     tbody.innerHTML = '';
     derniers = [];
+    const erreurs = [];
     for (const [pid, rep] of valides) {
       const j = joueurs.get(pid);
       if (!j) continue;
       let r = null;
       if (cle && banque) {
-        const choix = tirageDe(pid);
-        const ordre = choix.map(c => ({ num: c.num, bonneIndex: AC.TEST.positionBonne(c, 'ABCD'[cle[String(c.num)][0]]) }));
-        r = AC.TEST.corriger(ordre, rep);
-        j.pts = r.bonnes;
+        try {
+          const choix = tirageDe(pid);
+          const ordre = choix.map(c => {
+            const kc = cle[String(c.num)];
+            if (!kc) throw new Error('question ' + c.num + ' absente de la clé');
+            if (typeof kc[0] !== 'number') throw new Error('format de clé inattendu pour la question ' + c.num);
+            return { num: c.num, bonneIndex: AC.TEST.positionBonne(c, 'ABCD'[kc[0]]) };
+          });
+          r = AC.TEST.corriger(ordre, rep);
+        } catch (e) { erreurs.push(j.n + ' : ' + e.message); }
       }
       derniers.push({ j, r });
     }
+    el('test-erreur').textContent = erreurs.length ? 'Correction incomplète pour ' + erreurs.length + ' étudiant(s) : ' + erreurs.join(' ; ') : '';
     for (const { j, r } of derniers) {
       const tr = document.createElement('tr');
       const cellules = r
@@ -464,13 +539,17 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     el('vide').style.display = liste.length ? 'none' : '';
   }
   // Classement des questions de cours (règle 26) : un point par bonne réponse, calculé avec la clé de la TDC
+  function pointsCours(pid) {
+    let pts = 0;
+    const m = coursRep.get(pid) || {};
+    if (coursCle) for (const [q, r] of Object.entries(m)) { const b = coursCle[q] && coursCle[q].b; if (b && 'ABCD'[+r] === b) pts++; }
+    return pts;
+  }
+  function nbQuestionsCours() { const s = new Set(); for (const m of coursRep.values()) Object.keys(m).forEach(q => s.add(q)); return s.size; }
+  // Note « au fil de l'eau » (règle 34) : points de cours ramenés sur 20 selon le nombre de Questions posées
+  function noteFilEau(pid) { const n = nbQuestionsCours(); return n ? Math.round(20 * pointsCours(pid) / n * 10) / 10 : 0; }
   function majClassement() {
-    for (const j of joueurs.values()) {
-      let pts = 0;
-      const m = coursRep.get(j.pid) || {};
-      if (coursCle) for (const [q, r] of Object.entries(m)) { const b = coursCle[q] && coursCle[q].b; if (b && 'ABCD'[+r] === b) pts++; }
-      j.pts = pts;
-    }
+    for (const j of joueurs.values()) j.pts = pointsCours(j.pid);
     const liste = AC.CLASSEMENT.classement([...joueurs.values()]);
     const tbody = el('classement-liste').querySelector('tbody');
     tbody.innerHTML = '';
@@ -483,6 +562,21 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     // Projection : seulement pseudo, avatar, points et rang (jamais le nom ni le prénom)
     if (relay) relay.post(relay.tS, { k: 'P', rows: liste.map(r => ({ n: r.n, av: r.av, pts: r.pts, rang: r.rang, pct: r.pct })) });
   }
+  el('live-fermer').addEventListener('click', async () => {
+    coursQ = null;
+    if (relay) await relay.post(relay.tS, { k: 'S', n: page, g: '' });
+    afficherQuestionProjetee(); rafraichir();
+  });
+  // Signalement créé par l’enseignant : même modèle, origine « enseignant », statut « à approuver »
+  el('sige-type').innerHTML = ['Question à reprendre', 'Problème technique', 'Question à retirer', 'Autre'].map(t => '<option>' + t + '</option>').join('');
+  el('sige-envoyer').addEventListener('click', () => {
+    const txt = el('sige-txt').value.trim();
+    if (!txt) return;
+    const rec = Object.assign(AC.SIG.signalementJoueur({ id: AC.rid(12), pid: 'enseignant', n: 'Enseignant', qid: coursQ != null ? String(coursQ) : '', page, type: el('sige-type').value, txt, ts: Date.now() }), { from: 'enseignant' });
+    sigs = AC.SIG.ajouterSignalement(sigs, rec);
+    el('sige-txt').value = '';
+    renderSig();
+  });
   el('ouvrir-projection').addEventListener('click', () => {
     const base = location.href.split('#')[0].replace(/tdc\.html.*$/, 'projection.html');
     window.open(base + '#s=' + sid, '_blank');
@@ -561,17 +655,11 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   el('choix-etudiant').addEventListener('change', afficherDetail);
 
   // Export CSV lisible (synthèse des résultats)
-  el('btn-export').addEventListener('click', () => {
-    const lignes = ['Pseudo;Bonnes;Mauvaises;Blanches;Note /20;Réussite;Statut'];
-    for (const { j, r } of derniers) {
-      lignes.push(r ? [j.n, r.bonnes, r.mauvaises, r.blanches, r.note.toFixed(1).replace('.', ','), r.reussite ? '✓ réussi' : '✗ non réussi', '✓ terminé'].join(';') : [j.n, '', '', '', '', 'clé non chargée', '✓ terminé'].join(';'));
-    }
-    lignes.push('', '© 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['﻿' + lignes.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-    a.download = '26_resultats_' + sid + '_' + new Date().toISOString().slice(0, 10) + '.csv';
-    a.click();
-    el('nouvelle-etat').textContent = 'Synthèse exportée.';
+  el('btn-export').addEventListener('click', async () => {
+    const date = new Date().toISOString().slice(0, 10);
+    const f = feuillesDe(tableaux());
+    telecharger(new Blob([await classeur([f.synthese, f.classement])], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), '26_resultats_' + date + '.xlsx');
+    el('nouvelle-etat').textContent = 'Synthèse exportée (xlsx).';
   });
 
   // Nouvelle partie : remise à zéro de tous les écrans

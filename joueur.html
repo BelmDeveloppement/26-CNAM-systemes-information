@@ -112,6 +112,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 <script src="engine/moteur/signalements.js"></script>
 <script src="engine/moteur/apercu.js"></script>
 <script src="engine/moteur/rappel.js"></script>
+<script src="engine/moteur/bilan-test.js"></script>
 <script>
 (function () {
   const el = id => document.getElementById(id);
@@ -149,15 +150,12 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 
   // Inscription
   el('entrer').addEventListener('click', async () => {
-    const pseudo = el('pseudo').value.trim();
-    if (!pseudo) { el('erreur').textContent = 'Saisissez un pseudo.'; return; }
-    const nom = el('nom').value.trim(), prenom = el('prenom').value.trim();
-    if (!nom || !prenom) { el('erreur').textContent = 'Saisissez votre nom et votre prénom.'; return; }
+    const prep = AC.BILAN.preparerInscription(pid, { pseudo: el('pseudo').value, nom: el('nom').value, prenom: el('prenom').value, av: avChoisi || '' });
+    if (prep.erreur) { el('erreur').textContent = prep.erreur; return; }
     if (!relay) { el('erreur').textContent = 'Code de séance absent de l’adresse.'; return; }
     el('erreur').textContent = '';
-    const av = avChoisi || '';
-    const ok = await relay.post(relay.tP, { k: 'J', pid, n: pseudo, av, nom, prenom });
-    el('etat').textContent = ok ? 'Inscrit : ' + pseudo + ' (' + av + ').' : 'Envoi impossible pour le moment, réessayez.';
+    const ok = await relay.post(relay.tP, prep.message);
+    el('etat').textContent = ok ? 'Inscrit : ' + prep.message.n + ' (' + prep.message.av + ').' : 'Envoi impossible pour le moment, réessayez.';
     if (ok) el('test-carte').hidden = false;
   });
 
@@ -190,14 +188,13 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     el('sig-txt').value = '';
     await envoyerSigAttente();
   });
-  function sigAttente() { try { return JSON.parse(localStorage.getItem('jeu26-sig-attente') || '[]'); } catch (e) { return []; } }
-  function sigSauver(f) { try { localStorage.setItem('jeu26-sig-attente', JSON.stringify(f)); } catch (e) {} }
+  const SIG_CLE = 'jeu26-sig-attente';
+  function sigAttente() { return AC.SIG.lireFile(localStorage, SIG_CLE); }
+  function sigSauver(f) { AC.SIG.ecrireFile(localStorage, SIG_CLE, f); }
   async function envoyerSigAttente() {
     const file = sigAttente();
     if (!file.length || !relay) { el('sig-etat').textContent = file.length ? file.length + ' signalement(s) gardé(s) sur cet appareil, en attente de liaison.' : ''; return; }
-    const reste = [];
-    for (const rec of file) { const ok = await relay.post(relay.tP, { k: 'G', pid, sig: rec }); if (!ok) reste.push(rec); }
-    sigSauver(reste);
+    const reste = await AC.SIG.envoyerFile(localStorage, SIG_CLE, rec => relay.post(relay.tP, { k: 'G', pid, sig: rec }));
     el('sig-etat').textContent = reste.length
       ? reste.length + ' signalement(s) en attente de liaison (renvoi automatique).'
       : 'Signalement envoyé. Il est à approuver par l’enseignant.';

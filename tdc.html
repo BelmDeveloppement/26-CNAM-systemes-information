@@ -160,6 +160,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 <script src="engine/moteur/test-final.js"></script>
 <script src="engine/moteur/bilan-test.js"></script>
 <script src="engine/moteur/export.js"></script>
+<script src="engine/moteur/points-cours.js"></script>
 <script src="engine/moteur/chiffrement.js"></script>
 <script src="engine/moteur/signalements.js"></script>
 <script src="engine/moteur/classement.js"></script>
@@ -295,7 +296,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
         pointsCours(j.pid), noteFilEau(j.pid), d.statut === 'terminé' ? '✓ terminé' : '● en cours', d.erreurs.join(' ; ')]);
       for (const l of d.lignes) detail.push([j.n, j.nom || '', j.prenom || '', l.num, l.enonce, l.reponse, l.bonne, l.resultat, d.statut]);
     }
-    for (const r of AC.CLASSEMENT.classement([...joueurs.values()].map(j => ({ pid: j.pid, n: j.n, av: j.av, pts: pointsCours(j.pid) })))) {
+    for (const r of AC.POINTS_COURS.classementCours([...joueurs.values()], coursRep, coursCle)) {
       classementL.push([r.rang, r.n, r.pts, r.pct]);
     }
     for (const g of sigs) signaux.push([g.n, g.from || 'joueur', g.type, g.txt, g.st, g.qid ? 'Question ' + g.qid : '']);
@@ -434,18 +435,10 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     el('vide').style.display = liste.length ? 'none' : '';
   }
   // Classement des questions de cours (règle 26) : un point par bonne réponse, calculé avec la clé de la TDC
-  function pointsCours(pid) {
-    let pts = 0;
-    const m = coursRep.get(pid) || {};
-    if (coursCle) for (const [q, r] of Object.entries(m)) { const b = coursCle[q] && coursCle[q].b; if (b && 'ABCD'[+r] === b) pts++; }
-    return pts;
-  }
-  function nbQuestionsCours() { const s = new Set(); for (const m of coursRep.values()) Object.keys(m).forEach(q => s.add(q)); return s.size; }
-  // Note « au fil de l'eau » (règle 34) : points de cours ramenés sur 20 selon le nombre de Questions posées
-  function noteFilEau(pid) { const n = nbQuestionsCours(); return n ? Math.round(20 * pointsCours(pid) / n * 10) / 10 : 0; }
+  const pointsCours = pid => AC.POINTS_COURS.pointsCours(coursRep, coursCle, pid);
+  const noteFilEau = pid => AC.POINTS_COURS.noteFilEau(coursRep, coursCle, pid);
   function majClassement() {
-    for (const j of joueurs.values()) j.pts = pointsCours(j.pid);
-    const liste = AC.CLASSEMENT.classement([...joueurs.values()]);
+    const liste = AC.POINTS_COURS.classementCours([...joueurs.values()], coursRep, coursCle);
     const tbody = el('classement-liste').querySelector('tbody');
     tbody.innerHTML = '';
     for (const r of liste) {

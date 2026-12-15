@@ -286,7 +286,6 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 
   // Exports en .xlsx (règle 34) : classeurs minimaux générés ici, puis rangés dans un ZIP « 26-AAAA-MM-JJ.zip ».
   // Nom et prénom n'apparaissent que dans ces fichiers, jamais à l'écran joueur ni projeté.
-  const { fabriquerZip, classeur, feuillesDe } = AC.EXPORT;
   function tableaux() {
     const synthese = [], detail = [], classementL = [], signaux = [];
     for (const d of derniers) {
@@ -308,17 +307,13 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   el('test-fermer').addEventListener('click', async () => {
-    if (!cle || !banque) { el('test-erreur').textContent = 'Chargez la clé (code de la tour) avant l’export.'; return; }
+    const refus = AC.EXPORT.exportPossible(cle, banque);
+    if (refus) { el('test-erreur').textContent = refus; return; }
     await signalerTest('TEST:c');
     const date = new Date().toISOString().slice(0, 10);
-    const f = feuillesDe(tableaux());
-    const fichiers = [
-      { nom: '26_Test-final_Synthese_classe.xlsx', octets: await classeur([f.synthese]) },
-      { nom: '26_Test-final_Detail.xlsx', octets: await classeur([f.detail]) },
-      { nom: '26_Classement_seance.xlsx', octets: await classeur([f.classement]) },
-      { nom: '26_Signalements.xlsx', octets: await classeur([f.signaux]) }
-    ];
-    telecharger(new Blob([fabriquerZip(fichiers)], { type: 'application/zip' }), '26-' + date + '.zip');
+    const r = await AC.EXPORT.exporterTest({ prefixe: '26', t: tableaux(), cle, banque, date });
+    if (r.erreur) { el('test-erreur').textContent = r.erreur; return; }
+    telecharger(new Blob([r.zip], { type: 'application/zip' }), r.nom);
     el('test-erreur').textContent = '';
   });
 
@@ -536,10 +531,10 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 
   // Export CSV lisible (synthèse des résultats)
   el('btn-export').addEventListener('click', async () => {
-    if (!cle || !banque) { el('nouvelle-etat').textContent = 'Chargez la clé (code de la tour) avant l’export : aucun fichier créé.'; return; }
     const date = new Date().toISOString().slice(0, 10);
-    const f = feuillesDe(tableaux());
-    telecharger(new Blob([await classeur([f.synthese, f.classement])], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), '26_resultats_' + date + '.xlsx');
+    const r = await AC.EXPORT.exporterSynthese({ prefixe: '26', t: tableaux(), cle, banque, date });
+    if (r.erreur) { el('nouvelle-etat').textContent = r.erreur; return; }
+    telecharger(new Blob([r.xlsx], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), r.nom);
     el('nouvelle-etat').textContent = 'Synthèse exportée (xlsx).';
   });
 

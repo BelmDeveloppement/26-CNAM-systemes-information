@@ -53,7 +53,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   <button id="planb-ok" class="btn alt sm" type="button">Caler la projection</button>
   <span class="sep"></span>
   <button id="btn-detail" class="btn alt sm" type="button">Correction détaillée</button>
-  <button id="btn-export" class="btn alt sm" type="button">Exporter (xlsx)</button>
+  <button id="btn-export" class="btn alt sm" type="button">Exporter les résultats (ZIP)</button>
   <button id="nouvelle" class="btn red sm" type="button">Nouvelle partie</button>
 </div>
 <div class="wrap">
@@ -284,22 +284,26 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 
   // ZIP sans compression (méthode « stored ») : aucun outil externe, CRC-32 calculé ici
 
-  // Exports en .xlsx (règle 34) : classeurs minimaux générés ici, puis rangés dans un ZIP « 26-AAAA-MM-JJ.zip ».
-  // Nom et prénom n'apparaissent que dans ces fichiers, jamais à l'écran joueur ni projeté.
-  function tableaux() {
-    const synthese = [], detail = [], classementL = [], signaux = [];
-    for (const d of derniers) {
-      const r = d.r, j = d.j;
-      synthese.push([j.n, j.nom || '', j.prenom || '', r ? r.bonnes : '', r ? r.mauvaises : '', r ? r.blanches : '',
-        r ? r.note : '', r ? (r.reussite ? '✓ réussi' : '✗ non réussi') : 'correction incomplète',
-        pointsCours(j.pid), noteFilEau(j.pid), d.statut === 'terminé' ? '✓ terminé' : '● en cours', d.erreurs.join(' ; ')]);
-      for (const l of d.lignes) detail.push([j.n, j.nom || '', j.prenom || '', l.num, l.enonce, l.reponse, l.bonne, l.resultat, d.statut]);
+  // Paquet d'export du test final (règle 34), construit par le moteur à partir des données de la tour.
+  function paquetResultats() {
+    const refus = JeuxLiveExport.exportPossible(cle, banque);
+    if (refus) return { erreur: refus };
+    const participants = [];
+    for (const pid of new Set([...enCours.keys(), ...valides.keys()])) {
+      const j = joueurs.get(pid); if (!j) continue;
+      participants.push({ pid, n: j.n, nom: j.nom, prenom: j.prenom, statut: valides.has(pid) ? 'terminé' : 'en cours',
+        rep: valides.get(pid) || enCours.get(pid) });
     }
-    for (const r of AC.POINTS_COURS.classementCours([...joueurs.values()], coursRep, coursCle)) {
-      classementL.push([r.rang, r.n, r.pts, r.pct]);
-    }
-    for (const g of sigs) signaux.push([g.n, g.from || 'joueur', g.type, g.txt, g.st, g.qid ? 'Question ' + g.qid : '']);
-    return { synthese, detail, classementL, signaux };
+    return JeuxLiveExport.paquetTestFinal({
+      numero: '26', titre: 'Systèmes d’information', seuil: AC.TEST.SEUIL,
+      date: new Date().toISOString().slice(0, 10),
+      qs: AC.TEST.tirer(banque, sid), banque, cle, joueurs: participants,
+      tirageDe,
+      corriger: jr => {
+        const res = AC.BILAN.corrigerEtudiant({ rep: jr.rep, statut: jr.statut, tirage: tirageDe(jr.pid), cle, banque });
+        return { erreurs: res.erreurs, score: res.r ? { note: res.r.note, b: res.r.bonnes, m: res.r.mauvaises, s: res.r.blanches } : null };
+      }
+    });
   }
   function telecharger(blob, nom) {
     const a = document.createElement('a');
@@ -307,13 +311,10 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   el('test-fermer').addEventListener('click', async () => {
-    const refus = AC.EXPORT.exportPossible(cle, banque);
-    if (refus) { el('test-erreur').textContent = refus; return; }
+    const r = paquetResultats();
+    if (r.erreur) { el('test-erreur').textContent = r.erreur; return; }   // test non clos, aucun fichier
     await signalerTest('TEST:c');
-    const date = new Date().toISOString().slice(0, 10);
-    const r = await AC.EXPORT.exporterTest({ prefixe: '26', t: tableaux(), cle, banque, date });
-    if (r.erreur) { el('test-erreur').textContent = r.erreur; return; }
-    telecharger(new Blob([r.zip], { type: 'application/zip' }), r.nom);
+    telecharger(new Blob([r.zip], { type: 'application/zip' }), r.nomZip);
     el('test-erreur').textContent = '';
   });
 
@@ -530,12 +531,11 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   el('choix-etudiant').addEventListener('change', afficherDetail);
 
   // Export CSV lisible (synthèse des résultats)
-  el('btn-export').addEventListener('click', async () => {
-    const date = new Date().toISOString().slice(0, 10);
-    const r = await AC.EXPORT.exporterSynthese({ prefixe: '26', t: tableaux(), cle, banque, date });
+  el('btn-export').addEventListener('click', () => {
+    const r = paquetResultats();
     if (r.erreur) { el('nouvelle-etat').textContent = r.erreur; return; }
-    telecharger(new Blob([r.xlsx], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), r.nom);
-    el('nouvelle-etat').textContent = 'Synthèse exportée (xlsx).';
+    telecharger(new Blob([r.zip], { type: 'application/zip' }), r.nomZip);
+    el('nouvelle-etat').textContent = 'Résultats exportés (ZIP) : le test reste ouvert.';
   });
 
   // Nouvelle partie : remise à zéro de tous les écrans

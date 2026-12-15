@@ -78,6 +78,21 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     <p id="live-attente" class="muted"></p>
   </div>
 </div>
+<div class="card" id="carte-test">
+  <h2>Test final</h2>
+  <p id="test-etat" class="muted">Test : pas encore ouvert.</p>
+  <div class="ligne">
+    <button id="test-lancer" class="btn go sm" type="button">▶ Lancer le test</button>
+    <button id="test-clore" class="btn red sm" type="button">■ Clore le test</button>
+  </div>
+  <p class="muted">Le test s'ouvre aussi quand la page « TEST » du PowerPoint est projetée, et se clôt à la page « TEST:c ».</p>
+  <p id="test-compte" class="muted"></p>
+  <p id="test-erreur" class="ko" role="alert"></p>
+  <table id="test-joueurs">
+    <thead><tr><th>Pseudo</th><th>État</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</div>
 <div class="card">
   <h2>Clé du test final</h2>
   <p class="muted">Saisissez le code de la tour pour déchiffrer les réponses. Le code n'est jamais envoyé aux joueurs.</p>
@@ -171,7 +186,38 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   const valides = new Map();   // pid -> réponses validées
   let cle = null, banque = null, derniers = [];
 
+  // Carte « Test final » : état, boutons et liste des joueurs (✓ terminé / ● en cours, règle 33)
+  function renderTest() {
+    const libelle = testEtat === 'ouvert' ? '● Test ouvert' : testEtat === 'clos' ? '■ Test clos' : 'Test : pas encore ouvert.';
+    el('test-etat').textContent = libelle;
+    el('test-lancer').disabled = testEtat === 'ouvert';
+    el('test-clore').disabled = testEtat !== 'ouvert';
+    const tbody = el('test-joueurs').querySelector('tbody');
+    tbody.innerHTML = '';
+    let fin = 0;
+    for (const j of joueurs.values()) {
+      const termine = valides.has(j.pid);
+      if (termine) fin++;
+      const tr = document.createElement('tr');
+      const td1 = document.createElement('td'); td1.textContent = j.n;
+      const td2 = document.createElement('td'); td2.textContent = termine ? '✓ terminé' : '● en cours';
+      tr.appendChild(td1); tr.appendChild(td2); tbody.appendChild(tr);
+    }
+    el('test-compte').textContent = fin + ' terminé(s) sur ' + joueurs.size + ' joueur(s) inscrit(s).';
+  }
+
+  // Lancer ou clore le test depuis la TDC : même signal que la page du PowerPoint (TEST ou TEST:c)
+  async function signalerTest(g) {
+    const ok = await relay.post(relay.tS, { k: 'S', n: page, g: g });
+    if (ok) { testEtat = g === 'TEST' ? 'ouvert' : 'clos'; }
+    el('test-erreur').textContent = ok ? '' : 'Envoi impossible pour le moment (relais) : réessayez.';
+    rafraichir();
+  }
+  el('test-lancer').addEventListener('click', () => signalerTest('TEST'));
+  el('test-clore').addEventListener('click', () => signalerTest('TEST:c'));
+
   function rafraichir() {
+    renderTest();
     const etat = AC.VOYANT.etatVoyant(liaison);
     el('voyant').textContent = AC.VOYANT.libelleVoyant(etat);
     el('voyant').className = 'voy ' + (etat === 'ok' ? 'ok' : etat === 'secours' ? 'secours' : 'coupee');
@@ -201,6 +247,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     return AC.TEST.choixEtudiant(tirage, sid + '|' + pid);
   }
   function corrigerTout() {
+    renderTest();
     const tbody = el('resultats').querySelector('tbody');
     tbody.innerHTML = '';
     derniers = [];

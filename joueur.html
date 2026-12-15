@@ -304,7 +304,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
       const lt = document.createElement('span'); lt.className = 'lt'; lt.textContent = o.lettre;
       const tx = document.createElement('span'); tx.textContent = o.t + (sel ? '  ✓ choisie' : '');
       b.appendChild(lt); b.appendChild(tx);
-      b.addEventListener('click', () => { reps[q.num] = o.j; afficher(); });
+      b.addEventListener('click', () => { reps[q.num] = o.j; envoyerEnCours(); afficher(); });
       c.appendChild(b);
     });
     el('precedent').disabled = idx === 0 || valide;
@@ -320,6 +320,8 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     el('test-etat').textContent = 'Vous avez répondu à ' + n + ' question(s) sur ' + questions.length + '. Les questions sans réponse comptent comme blanches.';
     el('confirmer').hidden = false;
   });
+  // Réponses en cours (règle 34) : envoyées à chaque choix, pour que la TDC garde ce qui a été répondu
+  function envoyerEnCours() { if (!valide && !testClos && pid) relay.post(relay.tP, { k: 'E', pid, rep: reps }); }
   el('confirmer').addEventListener('click', async () => {
     const ok = await relay.post(relay.tP, { k: 'V', pid, rep: reps });
     if (!ok) { el('test-etat').textContent = 'Envoi impossible pour le moment : réessayez, le test n’est pas encore validé.'; return; }

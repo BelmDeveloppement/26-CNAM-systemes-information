@@ -158,6 +158,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 <script src="engine/moteur/libelles.js"></script>
 <script src="engine/moteur/classement.js"></script>
 <script src="engine/moteur/test-final.js"></script>
+<script src="engine/moteur/bilan-test.js"></script>
 <script src="engine/moteur/chiffrement.js"></script>
 <script src="engine/moteur/signalements.js"></script>
 <script src="engine/moteur/classement.js"></script>
@@ -212,7 +213,8 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   });
   function nbCours() { let n = 0; for (const m of coursRep.values()) n += Object.keys(m).length; return n; }
   const joueurs = new Map();   // pid -> {pid, n, av, pts}
-  const valides = new Map();   // pid -> réponses validées
+  const valides = new Map();
+  const enCours = new Map(), enAttente = new Map();   // réponses en cours (règle 34) ; messages reçus avant l’inscription   // pid -> réponses validées
   let sigs = [];               // signalements des joueurs (règle 11), en mémoire dans la TDC
   let cle = null, banque = null, derniers = [];
 
@@ -364,26 +366,12 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   // Tableaux de l'export : synthèse (test final + note au fil de l'eau), détail du test, classement, signalements
   function tableaux() {
     const synthese = [], detail = [], classementL = [], signaux = [];
-    for (const { j, r } of derniers) {
+    for (const d of derniers) {
+      const r = d.r, j = d.j;
       synthese.push([j.n, j.nom || '', j.prenom || '', r ? r.bonnes : '', r ? r.mauvaises : '', r ? r.blanches : '',
         r ? r.note : '', r ? (r.reussite ? '✓ réussi' : '✗ non réussi') : 'correction incomplète',
-        pointsCours(j.pid), noteFilEau(j.pid), '✓ terminé']);
-    }
-    for (const [pid, rep] of valides) {
-      const j = joueurs.get(pid);
-      if (!j) continue;
-      let ordre;
-      try { ordre = tirageDe(pid); } catch (e) { continue; }
-      for (const c of ordre) {
-        const q = banque.find(x => x.num === c.num);
-        const kc = cle[String(c.num)];
-        if (!q || !kc) continue;
-        const bonne = AC.TEST.positionBonne(c, 'ABCD'[kc[0]]);
-        const reponse = rep[c.num];
-        const txt = reponse === undefined ? 'sans réponse' : reponse === 'nsp' ? 'Je ne sais pas' : c.propositions[c.perm[reponse]];
-        const res = reponse === undefined || reponse === 'nsp' ? 'sans point' : reponse === bonne ? '+1' : '−1/3';
-        detail.push([j.n, j.nom || '', j.prenom || '', c.num, q.enonce, txt, c.propositions[c.perm[bonne]], res]);
-      }
+        pointsCours(j.pid), noteFilEau(j.pid), d.statut === 'terminé' ? '✓ terminé' : '● en cours', d.erreurs.join(' ; ')]);
+      for (const l of d.lignes) detail.push([j.n, j.nom || '', j.prenom || '', l.num, l.enonce, l.reponse, l.bonne, l.resultat, d.statut]);
     }
     for (const r of AC.CLASSEMENT.classement([...joueurs.values()].map(j => ({ pid: j.pid, n: j.n, av: j.av, pts: pointsCours(j.pid) })))) {
       classementL.push([r.rang, r.n, r.pts, r.pct]);
@@ -394,8 +382,8 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   const COPYRIGHT_XLSX = '© 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.';
   function feuillesDe(t) {
     return {
-      synthese: { nom: 'Synthèse', entetes: ['Pseudo', 'Nom', 'Prénom', 'Bonnes', 'Mauvaises', 'Blanches', 'Note test /20', 'Réussite', 'Points de cours', 'Note au fil de l’eau /20', 'Statut'], lignes: t.synthese.concat([[], [COPYRIGHT_XLSX]]), notes: [6, 9] },
-      detail: { nom: 'Détail test', entetes: ['Pseudo', 'Nom', 'Prénom', 'Question', 'Énoncé', 'Réponse donnée', 'Bonne réponse', 'Résultat'], lignes: t.detail.concat([[], [COPYRIGHT_XLSX]]) },
+      synthese: { nom: 'Synthèse', entetes: ['Pseudo', 'Nom', 'Prénom', 'Bonnes', 'Mauvaises', 'Blanches', 'Note test /20', 'Réussite', 'Points de cours', 'Note au fil de l’eau /20', 'Statut', 'Remarque'], lignes: t.synthese.concat([[], [COPYRIGHT_XLSX]]), notes: [6, 9] },
+      detail: { nom: 'Détail test', entetes: ['Pseudo', 'Nom', 'Prénom', 'Question', 'Énoncé', 'Réponse donnée', 'Bonne réponse', 'Résultat', 'Statut'], lignes: t.detail.concat([[], [COPYRIGHT_XLSX]]) },
       classement: { nom: 'Classement', entetes: ['Rang', 'Pseudo', 'Points de cours', 'Progression (%)'], lignes: t.classementL.concat([[], [COPYRIGHT_XLSX]]) },
       signaux: { nom: 'Signalements', entetes: ['Pseudo', 'Origine', 'Type', 'Texte', 'Statut', 'Question'], lignes: t.signaux.concat([[], [COPYRIGHT_XLSX]]) }
     };
@@ -455,31 +443,25 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     const tbody = el('resultats').querySelector('tbody');
     tbody.innerHTML = '';
     derniers = [];
-    const erreurs = [];
-    for (const [pid, rep] of valides) {
+    const tous = new Map([...enCours, ...valides]);   // la validation remplace la version en cours
+    for (const [pid, rep] of tous) {
       const j = joueurs.get(pid);
       if (!j) continue;
-      let r = null;
-      if (cle && banque) {
-        try {
-          const choix = tirageDe(pid);
-          const ordre = choix.map(c => {
-            const kc = cle[String(c.num)];
-            if (!kc) throw new Error('question ' + c.num + ' absente de la clé');
-            if (typeof kc[0] !== 'number') throw new Error('format de clé inattendu pour la question ' + c.num);
-            return { num: c.num, bonneIndex: AC.TEST.positionBonne(c, 'ABCD'[kc[0]]) };
-          });
-          r = AC.TEST.corriger(ordre, rep);
-        } catch (e) { erreurs.push(j.n + ' : ' + e.message); }
-      }
-      derniers.push({ j, r });
+      const statut = valides.has(pid) ? 'terminé' : 'en cours';
+      const res = cle && banque
+        ? AC.BILAN.corrigerEtudiant({ rep, statut, tirage: tirageDe(pid), cle, banque })
+        : { r: null, lignes: [], erreurs: ['clé non chargée'], statut };
+      derniers.push({ j, pid, r: res.r, lignes: res.lignes, erreurs: res.erreurs, statut });
     }
-    el('test-erreur').textContent = erreurs.length ? 'Correction incomplète pour ' + erreurs.length + ' étudiant(s) : ' + erreurs.join(' ; ') : '';
-    for (const { j, r } of derniers) {
+    const avertis = derniers.filter(d => d.erreurs.length);
+    el('test-erreur').textContent = avertis.length
+      ? 'Correction incomplète : ' + avertis.map(d => d.j.n + ' (' + d.erreurs.join(', ') + ')').join(' ; ')
+      : '';
+    for (const { j, r, statut } of derniers) {
       const tr = document.createElement('tr');
       const cellules = r
-        ? [j.n, r.bonnes, r.mauvaises, r.blanches, r.note.toFixed(1), r.reussite ? '✓ réussi' : '✗ non réussi', '✓ terminé']
-        : [j.n, '…', '…', '…', '…', 'clé non chargée', '✓ terminé'];
+        ? [j.n, r.bonnes, r.mauvaises, r.blanches, r.note.toFixed(1), r.reussite ? '✓ réussi' : '✗ non réussi', statut === 'terminé' ? '✓ terminé' : '● en cours']
+        : [j.n, '…', '…', '…', '…', 'correction incomplète', statut === 'terminé' ? '✓ terminé' : '● en cours'];
       cellules.forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
       tbody.appendChild(tr);
     }
@@ -598,15 +580,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
       rafraichir();
       return;
     }
-    if (o.k === 'J' && o.n && !joueurs.has(pid)) {
-      // identité (règle 33) : gardée dans la TDC seulement, jamais affichée aux joueurs ni projetée
-      joueurs.set(pid, { pid, n: String(o.n).slice(0, 16), av: String(o.av || '').slice(0, 16), pts: 0,
-        nom: String(o.nom || '').trim().slice(0, 40), prenom: String(o.prenom || '').trim().slice(0, 40) });
-    } else if (o.k === 'V' && joueurs.has(pid) && o.rep && !valides.has(pid)) {
-      valides.set(pid, o.rep);   // validation définitive : une seule fois par joueur
-    } else {
-      return;
-    }
+    if (!AC.BILAN.appliquer({ joueurs, valides, enCours, enAttente }, o, pid)) return;
     corrigerTout();
     majClassement();
   }
@@ -667,7 +641,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     const ok = window.confirm('Nouvelle partie : les joueurs connectés seront renvoyés à l\'accueil et leurs réponses locales effacées.\n\nAvez-vous exporté la synthèse ? Cliquez sur OK pour remettre à zéro, Annuler pour revenir.');
     if (!ok) return;
     const sent = await relay.post(relay.tS, { k: 'R', ts: Date.now() });
-    joueurs.clear(); valides.clear(); derniers = []; coursRep.clear(); coursQ = null; testEtat = ''; sigs = [];
+    joueurs.clear(); valides.clear(); enCours.clear(); enAttente.clear(); derniers = []; coursRep.clear(); coursQ = null; testEtat = ''; sigs = [];
     corrigerTout(); renderSig(); majClassement();
     el('nouvelle-etat').textContent = sent ? 'Nouvelle partie lancée : les écrans joueurs sont remis à zéro.' : 'Remise à zéro faite ici ; envoi aux joueurs impossible pour le moment (relais).';
   });

@@ -84,6 +84,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   <div class="ligne">
     <button id="test-lancer" class="btn go sm" type="button">▶ Lancer le test</button>
     <button id="test-clore" class="btn red sm" type="button">■ Clore le test</button>
+    <button id="test-fermer" class="btn alt sm" type="button">■ Fermer le test et exporter (ZIP)</button>
   </div>
   <p class="muted">Le test s'ouvre aussi quand la page « TEST » du PowerPoint est projetée, et se clôt à la page « TEST:c ».</p>
   <p id="test-compte" class="muted"></p>
@@ -215,6 +216,84 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   }
   el('test-lancer').addEventListener('click', () => signalerTest('TEST'));
   el('test-clore').addEventListener('click', () => signalerTest('TEST:c'));
+
+  // ZIP sans compression (méthode « stored ») : aucun outil externe, CRC-32 calculé ici
+  function crc32(octets) {
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < octets.length; i++) {
+      let c = (crc ^ octets[i]) & 0xFF;
+      for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1;
+      crc = (crc >>> 8) ^ c;
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function fabriquerZip(fichiers) {
+    const enc = new TextEncoder(), parties = [], centre = [];
+    let decalage = 0;
+    for (const f of fichiers) {
+      const nom = enc.encode(f.nom), donnees = f.octets, crc = crc32(donnees);
+      const en = new DataView(new ArrayBuffer(30));
+      en.setUint32(0, 0x04034b50, true); en.setUint16(4, 20, true); en.setUint16(6, 0x0800, true);
+      en.setUint16(8, 0, true); en.setUint16(10, 0, true); en.setUint16(12, 0x21, true);
+      en.setUint32(14, crc, true); en.setUint32(18, donnees.length, true); en.setUint32(22, donnees.length, true);
+      en.setUint16(26, nom.length, true); en.setUint16(28, 0, true);
+      parties.push(new Uint8Array(en.buffer), nom, donnees);
+      const cd = new DataView(new ArrayBuffer(46));
+      cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true); cd.setUint16(8, 0x0800, true);
+      cd.setUint16(10, 0, true); cd.setUint16(12, 0, true); cd.setUint16(14, 0x21, true);
+      cd.setUint32(16, crc, true); cd.setUint32(20, donnees.length, true); cd.setUint32(24, donnees.length, true);
+      cd.setUint16(28, nom.length, true); cd.setUint16(30, 0, true); cd.setUint16(32, 0, true); cd.setUint16(34, 0, true);
+      cd.setUint16(36, 0, true); cd.setUint32(38, 0, true); cd.setUint32(42, decalage, true);
+      centre.push(new Uint8Array(cd.buffer), nom);
+      decalage += 30 + nom.length + donnees.length;
+    }
+    const taille = centre.reduce((a, b) => a + b.length, 0);
+    const fin = new DataView(new ArrayBuffer(22));
+    fin.setUint32(0, 0x06054b50, true); fin.setUint16(8, fichiers.length, true); fin.setUint16(10, fichiers.length, true);
+    fin.setUint32(12, taille, true); fin.setUint32(16, decalage, true);
+    return new Blob([...parties, ...centre, new Uint8Array(fin.buffer)], { type: 'application/zip' });
+  }
+  const COPYRIGHT = '© 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.';
+  function csv(lignes) {
+    return new TextEncoder().encode('﻿' + lignes.concat(['', COPYRIGHT]).join('\r\n'));
+  }
+
+  // Export du test (règle 34) : fermeture + ZIP. Version B : fichiers CSV, pas encore des .xlsx.
+  // Nom et prénom n'apparaissent que dans ces fichiers, jamais à l'écran joueur ni projeté.
+  el('test-fermer').addEventListener('click', async () => {
+    if (!cle || !banque) { el('test-erreur').textContent = 'Chargez la clé (code de la tour) avant l’export.'; return; }
+    await signalerTest('TEST:c');
+    const date = new Date().toISOString().slice(0, 10);
+    const synthese = ['Pseudo;Nom;Prénom;Bonnes;Mauvaises;Blanches;Note /20;Réussite;Statut'];
+    const detail = ['Pseudo;Nom;Prénom;Question;Énoncé;Réponse donnée;Bonne réponse;Résultat'];
+    for (const { j, r } of derniers) {
+      synthese.push([j.n, j.nom || '', j.prenom || '', r.bonnes, r.mauvaises, r.blanches, r.note.toFixed(1).replace('.', ','), r.reussite ? '✓ réussi' : '✗ non réussi', '✓ terminé'].join(';'));
+    }
+    for (const [pid, rep] of valides) {
+      const j = joueurs.get(pid);
+      if (!j) continue;
+      for (const c of tirageDe(pid)) {
+        const q = banque.find(x => x.num === c.num);
+        const lettre = 'ABCD'[cle[String(c.num)][0]];
+        const bonne = AC.TEST.positionBonne(c, lettre);
+        const reponse = rep[c.num];
+        const txt = reponse === undefined ? 'sans réponse' : reponse === 'nsp' ? 'Je ne sais pas' : c.propositions[c.perm[reponse]];
+        const res = reponse === undefined || reponse === 'nsp' ? 'sans point' : reponse === bonne ? '+1' : '−1/3';
+        detail.push([j.n, j.nom || '', j.prenom || '', c.num, '"' + q.enonce.replace(/"/g, '""') + '"', '"' + txt.replace(/"/g, '""') + '"', '"' + c.propositions[c.perm[bonne]].replace(/"/g, '""') + '"', res].join(';'));
+      }
+    }
+    const fichiers = [
+      { nom: '26_Synthese_classe.csv', octets: csv(synthese) },
+      { nom: '26_Detail_test.csv', octets: csv(detail) }
+    ];
+    const zip = fabriquerZip(fichiers);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(zip);
+    a.download = '26-' + date + '.zip';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    el('test-erreur').textContent = '';
+  });
 
   function rafraichir() {
     renderTest();

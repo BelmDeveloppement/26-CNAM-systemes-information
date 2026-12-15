@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROJECTION · Classement</title>
+<style>
+  body { font-family: Calibri, Arial, sans-serif; margin: 0; background: #fff; color: #1b1b1b; }
+  header { background: #1f3864; color: #fff; padding: 14px 28px; font-size: 28px; font-weight: bold; }
+  main { padding: 20px 36px; }
+  #etat { font-size: 20px; color: #444; margin: 0 0 14px; }
+  ol { list-style: none; padding: 0; margin: 0; }
+  li { display: grid; grid-template-columns: 70px 60px 260px 1fr 150px; align-items: center; gap: 12px; font-size: 26px; padding: 8px 0; border-bottom: 1px solid #ddd; }
+  .rang { font-weight: bold; }
+  .barre { background: #eef3f8; border-radius: 6px; height: 30px; overflow: hidden; }
+  .barre div { background: #56B4E9; height: 100%; }
+  .pts { font-weight: bold; text-align: right; }
+  footer { position: fixed; bottom: 8px; left: 28px; font-size: 14px; color: #555; }
+</style>
+</head>
+<body>
+<header>PROJECTION · Classement des questions de cours</header>
+<main>
+  <p id="etat" role="status">Connexion à la séance…</p>
+  <ol id="liste"></ol>
+</main>
+<footer>© 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.</footer>
+<script src="engine/transport/relais.js"></script>
+<script src="engine/moteur/libelles.js"></script>
+<script>
+(function () {
+  const h = AC.hash().s;
+  const sid = AC.LIBELLES.codeSeanceValide(h) ? h : null;
+  const etat = document.getElementById('etat');
+  const liste = document.getElementById('liste');
+  if (!sid) { etat.textContent = 'Adresse de séance absente : ajoutez #s=CODE à l’adresse de la projection.'; return; }
+  const relay = new AC.Relay(null, sid);
+  relay.sub(relay.tS, 'all', function (o) {
+    if (!o) return;
+    if (o.k === 'R') { liste.innerHTML = ''; etat.textContent = 'Nouvelle partie : en attente de joueurs.'; return; }
+    if (o.k !== 'P' || !Array.isArray(o.rows)) return;
+    liste.innerHTML = '';
+    if (!o.rows.length) { etat.textContent = 'En attente de joueurs.'; return; }
+    etat.textContent = o.rows.length + ' joueur(s) classé(s).';
+    o.rows.forEach(function (r) {
+      const li = document.createElement('li');
+      const rang = document.createElement('span'); rang.className = 'rang'; rang.textContent = r.rang + '.';
+      const av = document.createElement('span'); av.textContent = r.av || '';
+      const nom = document.createElement('span'); nom.textContent = r.n;
+      const b = document.createElement('div'); b.className = 'barre';
+      const fill = document.createElement('div'); fill.style.width = Math.max(0, Math.min(100, +r.pct || 0)) + '%';
+      b.appendChild(fill);
+      const pts = document.createElement('span'); pts.className = 'pts'; pts.textContent = r.pts + ' pt' + (r.pts > 1 ? 's' : '');
+      li.append(rang, av, nom, b, pts);
+      liste.appendChild(li);
+    });
+  }, function () {});
+})();
+</script>
+</body>
+</html>

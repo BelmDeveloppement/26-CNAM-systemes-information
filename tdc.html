@@ -90,6 +90,16 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     <tbody></tbody>
   </table>
 </div>
+<div class="card" id="carte-classement">
+  <h2>Classement des questions de cours</h2>
+  <p class="muted">Un point par bonne réponse à une question projetée. Seuls les pseudos et les avatars sont projetés.</p>
+  <p id="classement-etat" class="muted" role="status"></p>
+  <table id="classement-liste">
+    <thead><tr><th>Rang</th><th>Pseudo</th><th>Avatar</th><th>Points</th><th>Progression</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <button id="ouvrir-projection" class="btn alt sm" type="button">Ouvrir la projection (PROJECTION)</button>
+</div>
 <div class="card" id="carte-test">
   <h2>Test final</h2>
   <p id="test-etat" class="muted">Test : pas encore ouvert.</p>
@@ -147,6 +157,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 <script src="engine/moteur/test-final.js"></script>
 <script src="engine/moteur/chiffrement.js"></script>
 <script src="engine/moteur/signalements.js"></script>
+<script src="engine/moteur/classement.js"></script>
 <script src="engine/moteur/apercu.js"></script>
 <script>
 (function () {
@@ -452,6 +463,31 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     }
     el('vide').style.display = liste.length ? 'none' : '';
   }
+  // Classement des questions de cours (règle 26) : un point par bonne réponse, calculé avec la clé de la TDC
+  function majClassement() {
+    for (const j of joueurs.values()) {
+      let pts = 0;
+      const m = coursRep.get(j.pid) || {};
+      if (coursCle) for (const [q, r] of Object.entries(m)) { const b = coursCle[q] && coursCle[q].b; if (b && 'ABCD'[+r] === b) pts++; }
+      j.pts = pts;
+    }
+    const liste = AC.CLASSEMENT.classement([...joueurs.values()]);
+    const tbody = el('classement-liste').querySelector('tbody');
+    tbody.innerHTML = '';
+    for (const r of liste) {
+      const tr = document.createElement('tr');
+      [r.rang, r.n, r.av, r.pts + ' pt' + (r.pts > 1 ? 's' : ''), r.barre + ' ' + r.pct + ' %'].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+      tbody.appendChild(tr);
+    }
+    el('classement-etat').textContent = coursCle ? (liste.length ? liste.length + ' joueur(s) classé(s).' : 'Aucun joueur inscrit.') : 'Clé de la tour non chargée : les points ne sont pas calculés.';
+    // Projection : seulement pseudo, avatar, points et rang (jamais le nom ni le prénom)
+    if (relay) relay.post(relay.tS, { k: 'P', rows: liste.map(r => ({ n: r.n, av: r.av, pts: r.pts, rang: r.rang, pct: r.pct })) });
+  }
+  el('ouvrir-projection').addEventListener('click', () => {
+    const base = location.href.split('#')[0].replace(/tdc\.html.*$/, 'projection.html');
+    window.open(base + '#s=' + sid, '_blank');
+  });
+
   function surJoueur(o) {
     if (!o || !o.pid) return;
     const pid = String(o.pid);
@@ -464,6 +500,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
       const m = coursRep.get(pid) || {};
       m[String(o.q)] = String(o.rep);
       coursRep.set(pid, m);
+      majClassement();
       rafraichir();
       return;
     }
@@ -477,6 +514,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
       return;
     }
     corrigerTout();
+    majClassement();
   }
 
   // Déchiffrement de la clé (PBKDF2 + AES-GCM)
@@ -497,6 +535,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
       afficherQuestionProjetee();
       el('code-tour').value = '';
       corrigerTout();
+      majClassement();
     } catch (e) {
       cle = null; coursCle = null;
       el('live-expl').disabled = true;
@@ -541,7 +580,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     if (!ok) return;
     const sent = await relay.post(relay.tS, { k: 'R', ts: Date.now() });
     joueurs.clear(); valides.clear(); derniers = []; coursRep.clear(); coursQ = null; testEtat = ''; sigs = [];
-    corrigerTout(); renderSig();
+    corrigerTout(); renderSig(); majClassement();
     el('nouvelle-etat').textContent = sent ? 'Nouvelle partie lancée : les écrans joueurs sont remis à zéro.' : 'Remise à zéro faite ici ; envoi aux joueurs impossible pour le moment (relais).';
   });
 

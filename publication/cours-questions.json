@@ -7,7 +7,8 @@
 "Un ensemble organisé de ressources (matériels, logiciels, données, personnes, procédures) qui collectent, traitent et diffusent l'information au service d'une organisation.",
 "Un logiciel de gestion de la paie et de la comptabilité.",
 "Un réseau qui relie les postes de travail à Internet."
-]
+],
+"rap": "Avant de définir le système d'information, identifiez les mots clés qui s'y rattachent : l'organisation, l'information, les ressources. Source : production de l'auteur."
 },
 {
 "q": 2,
@@ -17,7 +18,8 @@
 "Donner une vue d'ensemble des applications, des flux et des processus pour éclairer les décisions.",
 "Réduire le budget informatique de l'année en cours.",
 "Supprimer les accès des utilisateurs non autorisés."
-]
+],
+"rap": "Un dirigeant attend du système d'information qu'il serve le pilotage de l'activité, la sécurité et son évolution. Source : production de l'auteur."
 },
 {
 "q": 3,
@@ -27,7 +29,8 @@
 "À lister les composants du SI et à les décrire en détail.",
 "À remplacer les audits de sécurité.",
 "À calculer le coût des licences logicielles."
-]
+],
+"rap": "Une cartographie présente le SI sous forme de vues lisibles : elle situe ses composants, leurs liens et leur fonctionnement. Source : production de l'auteur."
 },
 {
 "q": 4,
@@ -59,7 +62,8 @@
 "En comptant le nombre de réunions tenues pendant le sprint.",
 "En divisant le nombre de sprints par le nombre de user stories.",
 "En additionnant les story points des user stories terminées à la fin du sprint."
-]
+],
+"rap": "Scrum et Kanban partagent des principes : rendre le travail visible et progresser par petites étapes. Source : Anderson, D. J., Kanban, 2010 ; Schwaber, K. et Sutherland, J., The Scrum Guide, novembre 2020."
 },
 {
 "q": 7,
@@ -80,7 +84,8 @@
 "Fixer la durée d'un sprint.",
 "Attribuer chaque tâche à un seul membre de l'équipe.",
 "Supprimer les réunions de suivi."
-]
+],
+"rap": "Le tableau Kanban visualise le travail en colonnes, et les cartes progressent de gauche à droite. Source : Anderson, D. J., Kanban, 2010."
 },
 {
 "q": 9,
@@ -90,7 +95,8 @@
 "Ajouter une nouvelle tâche dans la colonne « À faire » pour garder l'équipe occupée.",
 "Analyser la cause du blocage avant d'engager une nouvelle tâche.",
 "Attendre la prochaine itération Scrum pour traiter la carte."
-]
+],
+"rap": "Dans un flux Kanban, une carte qui stagne rend visible un point de blocage. Source : Anderson, D. J., Kanban, 2010."
 },
 {
 "q": 10,
@@ -100,7 +106,8 @@
 "Design et Organization.",
 "Development et Operations.",
 "Deployment et Outsourcing."
-]
+],
+"rap": "DevOps réunit deux métiers qui travaillaient séparément dans beaucoup d'entreprises. Source : Kim, G., Humble, J., Debois, P., Willis, J., The DevOps Handbook, 2016."
 },
 {
 "q": 11,
@@ -110,7 +117,8 @@
 "Git, pour la gestion des versions du code.",
 "Prometheus, pour la supervision des métriques.",
 "Terraform, pour décrire une infrastructure dans du code."
-]
+],
+"rap": "L'Infrastructure as Code décrit une infrastructure dans des fichiers versionnés, que l'on peut rejouer à l'identique. Source : Kim, G., Humble, J., Debois, P., Willis, J., The DevOps Handbook, 2016."
 },
 {
 "q": 12,
@@ -142,7 +150,8 @@
 "Imposer une architecture matérielle unique à tous les services.",
 "Fixer le budget de cybersécurité de chaque département.",
 "Structurer la gestion des services IT pour les aligner sur les besoins métier."
-]
+],
+"rap": "ITIL fournit un cadre pour gérer les services informatiques : qualité de service, amélioration continue, maîtrise des risques. Source : PeopleCert, ITIL 4 Foundation, 2019."
 },
 {
 "q": 15,
@@ -152,7 +161,8 @@
 "Par une co-création entre le fournisseur de services et ses clients.",
 "Uniquement par le client, qui fixe les règles du service.",
 "Par le marché, sans intervention des équipes."
-]
+],
+"rap": "ITIL invite à se concentrer sur les résultats attendus plutôt que sur les seules tâches techniques. Source : production de l'auteur."
 },
 {
 "q": 16,
@@ -162,7 +172,8 @@
 "La chaîne de valeur.",
 "Le cycle de vie.",
 "Les principes directeurs."
-]
+],
+"rap": "Le Système de valeur des services (SVS) regroupe plusieurs composants qui agissent ensemble pour créer de la valeur. Source : PeopleCert, ITIL 4 Foundation, 2019."
 },
 {
 "q": 17,
@@ -172,7 +183,8 @@
 "Build.",
 "Discover.",
 "Support."
-]
+],
+"rap": "Le cycle de vie produit et service décrit les étapes qu'un service traverse, de sa conception à son exploitation. Source : itil.com, consulté pour la version 5."
 },
 {
 "q": 18,
@@ -182,7 +194,8 @@
 "Évaluer les pratiques existantes et s'appuyer sur les acquis avant de changer.",
 "Attendre que la direction valide chaque changement.",
 "Externaliser la totalité du service."
-]
+],
+"rap": "Le cycle n'est pas linéaire : les étapes se répètent et se nourrissent les unes les autres. Source : production de l'auteur."
 },
 {
 "q": 19,
@@ -192,7 +205,8 @@
 "Penser et travailler de manière holistique.",
 "Se concentrer sur la valeur.",
 "Progresser par itérations avec feedback."
-]
+],
+"rap": "Les principes directeurs d'ITIL guident les décisions : ils sont universels et s'adaptent à chaque organisation. Source : PeopleCert, ITIL 4 Foundation, 2019."
 },
 {
 "q": 20,
@@ -202,7 +216,8 @@
 "Le Kaizen.",
 "Le Lean IT.",
 "Les tableaux de bord et KPI."
-]
+],
+"rap": "Plusieurs outils soutiennent l'amélioration continue, du diagnostic à la mesure des résultats. Source : PeopleCert, ITIL 4 Foundation, 2019."
 },
 {
 "q": 21,
@@ -212,7 +227,8 @@
 "Pour supprimer les réunions de coordination.",
 "Pour remplacer les processus par des fiches de poste.",
 "Pour éviter les zones de flou et les responsabilités en double."
-]
+],
+"rap": "ITIL n'est pas une fin en soi : son efficacité dépend de son adaptation aux objectifs de l'entreprise. Source : production de l'auteur."
 },
 {
 "q": 22,
@@ -233,7 +249,8 @@
 "L'application stricte d'un modèle sans adaptation.",
 "Le travail isolé de chaque équipe.",
 "Le soutien visible de la direction."
-]
+],
+"rap": "Les modèles d'organisation de la DSI évoluent : d'une DSI technique à une DSI orientée services. Source : production de l'auteur."
 },
 {
 "q": 24,
@@ -243,7 +260,8 @@
 "La standardisation des outils et la maîtrise des coûts.",
 "L'autonomie complète de chaque filiale.",
 "L'absence de gouvernance."
-]
+],
+"rap": "Une DSI peut s'organiser autour de produits ou autour de projets. Source : production de l'auteur."
 },
 {
 "q": 25,
@@ -253,7 +271,8 @@
 "Développer une nouvelle application de gestion des commandes.",
 "Concevoir l'architecture cible du futur entrepôt de données.",
 "Définir la stratégie SI des cinq prochaines années."
-]
+],
+"rap": "Le Run assure le fonctionnement des systèmes en production, le Build les fait évoluer. Source : production de l'auteur."
 },
 {
 "q": 26,
@@ -263,7 +282,8 @@
 "Le Panorama des métiers de la cybersécurité de l'ANSSI.",
 "Le référentiel européen e-CF.",
 "Le modèle ITIL 4."
-]
+],
+"rap": "Les référentiels métiers européens sont des normes qui décrivent des profils selon un modèle précis. Source : EN 16234-1, e-CF (European Competence Framework)."
 },
 {
 "q": 27,
@@ -273,7 +293,8 @@
 "Le nombre de développeurs disponibles.",
 "La structure de communication de l'organisation qui le conçoit.",
 "Les choix technologiques du moment."
-]
+],
+"rap": "Melvin Conway a formulé, en 1967, une loi sur le lien entre l'organisation qui conçoit un système et l'architecture de ce système. Source : Conway, M. E., « How Do Committees Invent? », Datamation, avril 1968."
 },
 {
 "q": 28,
@@ -305,6 +326,7 @@
 "Empêcher toute modification non autorisée.",
 "Prouver l'identité de l'auteur d'une action.",
 "Garantir l'accès au service en cas de besoin."
-]
+],
+"rap": "La sécurité de l'information repose sur trois critères : confidentialité, intégrité et disponibilité. Source : ANSSI, La cybersécurité des systèmes industriels – Méthode de classification, version 2.0, 10 mars 2025."
 }
 ]

@@ -73,6 +73,8 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 </div>
 <div class="card" id="cours" hidden>
   <h2 id="cours-titre">Question de cours</h2>
+  <button id="cours-rappel" class="btn alt sm" type="button">Rappel</button>
+  <p id="cours-rappel-texte" class="muted" role="status" hidden></p>
   <p class="muted" id="cours-etat"></p>
   <p id="cours-enonce"></p>
   <div id="cours-choix"></div>
@@ -109,6 +111,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 <script src="engine/moteur/test-final.js"></script>
 <script src="engine/moteur/signalements.js"></script>
 <script src="engine/moteur/apercu.js"></script>
+<script src="engine/moteur/rappel.js"></script>
 <script>
 (function () {
   const el = id => document.getElementById(id);
@@ -220,7 +223,16 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
       : testOuvert ? 'Le test est ouvert : vous pouvez commencer.'
       : 'En attente : l’enseignant ouvre le test à l’écran.';
   }
-  function masquerCoursQuestion() { coursQ = null; el('cours').hidden = true; }
+  function masquerCoursQuestion() { coursQ = null; el('cours').hidden = true; el('cours-rappel-texte').hidden = true; }
+  // Rappel (règle 21) : contenu « rap » de la Question, choisi page par page ; sinon message explicite
+  el('cours-rappel').addEventListener('click', async () => {
+    const box = el('cours-rappel-texte');
+    if (!coursDonnees) coursDonnees = await (await fetch('cours-questions.json')).json();
+    const q = coursDonnees.find(x => x.q === coursQ);
+    const txt = AC.RAPPEL.texteRappel(q ? { rap: q.rap } : null);
+    box.textContent = txt || 'Aucun rappel n’est prévu pour cette Question.';
+    box.hidden = false;
+  });
   async function montrerCoursQuestion(n) {
     if (!coursDonnees) coursDonnees = await (await fetch('cours-questions.json')).json();
     const q = coursDonnees.find(x => x.q === n);

@@ -48,6 +48,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 <div class="topbar"><span class="pill">Jeu 26 · Joueur</span><span class="sep"></span><span class="muted">Code de séance : <span class="code" id="code"></span></span></div>
 <div class="wrap">
 <div class="titre"><h1>Jeu 26 · Connexion</h1><span class="muted">Systèmes d'information</span></div>
+<p id="apercu-bandeau" class="ko" role="status" hidden>Aperçu joueur · non compté</p>
 <div class="card" id="inscription">
   <h2>Inscription</h2>
   <p class="muted">Ouvrez cette page sur votre PC (à utiliser en premier). Le QR code est un secours téléphone.</p>
@@ -62,6 +63,14 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   <p id="etat" class="ok"></p>
 </div>
 <p id="diapo-info" class="muted" role="status">Diapo projetée : aucune. En attente du PowerPoint.</p>
+<div class="card" id="signal">
+  <h2>Signaler un problème</h2>
+  <p class="muted">Le signalement est non anonyme. Il reste « à approuver par l’enseignant ».</p>
+  <label>Type <select id="sig-type" class="champ"></select></label>
+  <label>Précisez <textarea id="sig-txt" maxlength="500" class="champ"></textarea></label>
+  <button id="sig-envoyer" class="btn alt sm" type="button">Signaler</button>
+  <p id="sig-etat" class="muted" role="status"></p>
+</div>
 <div class="card" id="cours" hidden>
   <h2 id="cours-titre">Question de cours</h2>
   <p class="muted" id="cours-etat"></p>
@@ -98,6 +107,8 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 <script src="engine/moteur/classement.js"></script>
 <script src="engine/moteur/libelles.js"></script>
 <script src="engine/moteur/test-final.js"></script>
+<script src="engine/moteur/signalements.js"></script>
+<script src="engine/moteur/apercu.js"></script>
 <script>
 (function () {
   const el = id => document.getElementById(id);
@@ -151,8 +162,28 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   let questions = [], reps = {}, idx = 0, valide = false;
   // Diapos du PowerPoint (règle 33 et convention JeuxLive) : « TEST » ouvre le test, « TEST:c » le clôt ;
   // une diapo étiquetée par un numéro de question affiche cette question, qui n'est réponsive que pendant la projection.
-  let testOuvert = false, testClos = false, coursQ = null, coursDonnees = null;
+  let testOuvert = false, testClos = false, coursQ = null, coursDonnees = null, diapoN = 0;
   if (relay) relay.sub(relay.tS, 'all', surDiapo, () => {});   // diapos, test final, remise à zéro de la tour
+
+  // Aperçu joueur (règle 39) : lecture seule, rien n'est envoyé au relais, aucun point
+  const APERCU = AC.APERCU.estApercu(location.hash);
+  if (APERCU) {
+    document.title = AC.APERCU.TITRE_ONGLET;
+    el('apercu-bandeau').hidden = false;
+    ['entrer', 'valider', 'confirmer', 'sig-envoyer'].forEach(id => { const b = el(id); if (b) b.disabled = true; });
+  }
+
+  // Signalement (règle 11) : non anonyme, statut « à approuver par l'enseignant » à la création
+  el('sig-type').innerHTML = AC.SIG.TYPES_JOUEUR.map(t => '<option>' + t + '</option>').join('');
+  el('sig-envoyer').addEventListener('click', async () => {
+    if (APERCU) return;
+    const nom = el('pseudo').value.trim();
+    if (!nom || !relay) { el('sig-etat').textContent = 'Inscrivez-vous avant de signaler un problème.'; return; }
+    const rec = AC.SIG.signalementJoueur({ id: AC.rid(12), pid, n: nom, qid: coursQ != null ? String(coursQ) : '', page: diapoN, type: el('sig-type').value, txt: el('sig-txt').value.trim(), ts: Date.now() });
+    const ok = await relay.post(relay.tP, { k: 'G', pid, sig: rec });
+    el('sig-etat').textContent = ok ? 'Signalement envoyé. Il est à approuver par l’enseignant.' : 'Envoi impossible pour le moment : réessayez.';
+    if (ok) el('sig-txt').value = '';
+  });
 
   function surDiapo(o) {
     if (!o) return;
@@ -160,7 +191,8 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     if (o.k === 'T') { el('diapo-info').textContent = 'Liaison avec le PowerPoint : signal de test reçu.'; return; }
     if (o.k !== 'S') return;
     const g = o.g == null ? '' : String(o.g);
-    el('diapo-info').textContent = 'Diapo projetée : ' + (+o.n || 0);
+    diapoN = +o.n || 0;
+    el('diapo-info').textContent = 'Diapo projetée : ' + diapoN;
     if (g === 'TEST') { testOuvert = true; testClos = false; }
     else if (g === 'TEST:c') { testOuvert = false; testClos = true; }
     majTest();
@@ -193,7 +225,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
       const tx = document.createElement('span'); tx.textContent = t;
       b.appendChild(lt); b.appendChild(tx);
       b.addEventListener('click', async () => {
-        if (coursQ !== n) return;   // plus réponsive dès que la diapo n'est plus projetée
+        if (APERCU || coursQ !== n) return;   // aperçu : rien n'est envoyé ; plus réponsive dès que la diapo n'est plus projetée
         const ok = await relay.post(relay.tP, { k: 'C', pid, q: n, rep: j });
         el('cours-retour').textContent = ok ? 'Réponse enregistrée : ' + 'ABCD'[j] + ' (question ' + n + ').' : 'Envoi impossible, réessayez.';
       });

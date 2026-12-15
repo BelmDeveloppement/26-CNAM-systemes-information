@@ -78,6 +78,18 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     <p id="live-attente" class="muted"></p>
   </div>
 </div>
+<div class="card" id="carte-signal">
+  <h2>Signalements</h2>
+  <p id="sig-compte" class="muted"></p>
+  <div class="ligne">
+    <button id="sig-backlog" class="btn alt sm" type="button">⬇ Revue de backlog (CSV)</button>
+    <button id="apercu" class="btn alt sm" type="button">Aperçu joueur (non compté)</button>
+  </div>
+  <table id="sig-liste">
+    <thead><tr><th>Pseudo</th><th>Type</th><th>Texte</th><th>Statut</th><th>Action</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</div>
 <div class="card" id="carte-test">
   <h2>Test final</h2>
   <p id="test-etat" class="muted">Test : pas encore ouvert.</p>
@@ -134,6 +146,8 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 <script src="engine/moteur/classement.js"></script>
 <script src="engine/moteur/test-final.js"></script>
 <script src="engine/moteur/chiffrement.js"></script>
+<script src="engine/moteur/signalements.js"></script>
+<script src="engine/moteur/apercu.js"></script>
 <script>
 (function () {
   if (!window.AC || !AC.Relay || !AC.VOYANT || !AC.LIBELLES || !AC.CLASSEMENT || !AC.TEST) {
@@ -185,6 +199,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   function nbCours() { let n = 0; for (const m of coursRep.values()) n += Object.keys(m).length; return n; }
   const joueurs = new Map();   // pid -> {pid, n, av, pts}
   const valides = new Map();   // pid -> réponses validées
+  let sigs = [];               // signalements des joueurs (règle 11), en mémoire dans la TDC
   let cle = null, banque = null, derniers = [];
 
   // Carte « Test final » : état, boutons et liste des joueurs (✓ terminé / ● en cours, règle 33)
@@ -206,6 +221,38 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     }
     el('test-compte').textContent = fin + ' terminé(s) sur ' + joueurs.size + ' joueur(s) inscrit(s).';
   }
+
+  // Signalements : liste, approbation ou rejet, revue de backlog en CSV (règle 11)
+  function renderSig() {
+    const tbody = el('sig-liste').querySelector('tbody');
+    tbody.innerHTML = '';
+    const libelles = { 'à approuver': '● à approuver', 'approuvé': '✓ approuvé', 'rejeté': '✗ rejeté' };
+    for (const r of sigs) {
+      const tr = document.createElement('tr');
+      [r.n, r.type, r.txt, libelles[r.st] || r.st].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+      const td = document.createElement('td');
+      const ok = document.createElement('button'); ok.className = 'btn go sm'; ok.textContent = '✓ Approuver';
+      const ko = document.createElement('button'); ko.className = 'btn red sm'; ko.textContent = '✗ Rejeter';
+      ok.addEventListener('click', () => { sigs = AC.SIG.changerStatut(sigs, r.id, 'approuvé'); renderSig(); });
+      ko.addEventListener('click', () => { sigs = AC.SIG.changerStatut(sigs, r.id, 'rejeté'); renderSig(); });
+      td.appendChild(ok); td.appendChild(ko); tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+    el('sig-compte').textContent = AC.SIG.aApprouver(sigs) + ' signalement(s) à approuver sur ' + sigs.length + '.';
+  }
+  el('sig-backlog').addEventListener('click', () => {
+    const lignes = AC.SIG.lignesCsv(sigs, n => n);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + lignes + '\r\n\r\n© 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.'], { type: 'text/csv;charset=utf-8' }));
+    a.download = '26_signalements_' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  // Aperçu joueur : même séance, lecture seule, rien n'est envoyé au relais
+  el('apercu').addEventListener('click', () => {
+    const base = location.href.split('#')[0].replace(/tdc\.html.*$/, 'joueur.html');
+    window.open(base + AC.APERCU.urlApercu('#s=' + sid), '_blank');
+  });
 
   // Lancer ou clore le test depuis la TDC : même signal que la page du PowerPoint (TEST ou TEST:c)
   async function signalerTest(g) {
@@ -408,6 +455,11 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
   function surJoueur(o) {
     if (!o || !o.pid) return;
     const pid = String(o.pid);
+    if (o.k === 'G' && o.sig) {   // signalement d'un joueur : à approuver par l'enseignant
+      sigs = AC.SIG.ajouterSignalement(sigs, AC.SIG.signalementJoueur(o.sig));
+      renderSig();
+      return;
+    }
     if (o.k === 'C' && o.q != null) {   // réponse à une question projetée
       const m = coursRep.get(pid) || {};
       m[String(o.q)] = String(o.rep);
@@ -488,8 +540,8 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
     const ok = window.confirm('Nouvelle partie : les joueurs connectés seront renvoyés à l\'accueil et leurs réponses locales effacées.\n\nAvez-vous exporté la synthèse ? Cliquez sur OK pour remettre à zéro, Annuler pour revenir.');
     if (!ok) return;
     const sent = await relay.post(relay.tS, { k: 'R', ts: Date.now() });
-    joueurs.clear(); valides.clear(); derniers = []; coursRep.clear(); coursQ = null; testEtat = '';
-    corrigerTout();
+    joueurs.clear(); valides.clear(); derniers = []; coursRep.clear(); coursQ = null; testEtat = ''; sigs = [];
+    corrigerTout(); renderSig();
     el('nouvelle-etat').textContent = sent ? 'Nouvelle partie lancée : les écrans joueurs sont remis à zéro.' : 'Remise à zéro faite ici ; envoi aux joueurs impossible pour le moment (relais).';
   });
 
